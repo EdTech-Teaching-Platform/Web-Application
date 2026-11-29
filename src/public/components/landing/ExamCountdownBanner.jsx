@@ -1,10 +1,9 @@
 // Board-exam countdown banner (landing page, right after the hero + tape
-// bands). Ticket-shaped dark card with:
+// bands). One calm dark panel with:
 //   • a live flip-clock (each card turns like a calendar page when its number changes)
 //   • a dynamic headline ("Boards are N days away")
-//   • a clock hanging from the ticker strip above, swinging in on scroll
 //   • a prep roadmap: Chapter tests → Full-length mocks → Revision → Boards,
-//     with a progress line that fills and a pulsing "you are here" marker
+//     with a progress line that fills and a highlighted "you are here" marker
 //
 // Dates are suggestions for urgency/pacing only — official CBSE dates may
 // change, and the footnote says so. Update BOARD_EXAM_START (and the phase
@@ -12,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircleIcon, ClockIcon, TargetIcon } from "../../../components/ui/icons";
-import { ArrowUpRight, PillButton, Reveal, Sticker } from "./LandingUI";
+import { PillButton, Reveal } from "./LandingUI";
 
 const SHELL = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
 
@@ -95,19 +94,17 @@ function FlipValue({ value }) {
 
 function ClockCard({ label, value, tone, grow }) {
   return (
-    <div className={grow ? "flex-[1.55]" : "flex-1"}>
-      <div className={`relative overflow-hidden rounded-2xl sm:rounded-3xl ${tone}`}>
-        <div className="relative z-10 bg-inherit font-(family-name:--lp-font) text-2xl font-extrabold leading-none tabular-nums tracking-tight sm:text-5xl lg:text-6xl">
+    <div className={grow ? "flex-[1.4]" : "flex-1"}>
+      <div className={`relative overflow-hidden rounded-xl sm:rounded-2xl ${tone}`}>
+        <div className="relative z-10 bg-inherit font-(family-name:--lp-font) text-2xl font-bold leading-none tabular-nums tracking-tight sm:text-5xl lg:text-[3.5rem]">
           {/* invisible copy gives the card its height; FlipValue fills it */}
-          <div className="invisible grid place-items-center py-4 sm:py-9">{pad2(value)}</div>
+          <div className="invisible grid place-items-center py-4 sm:py-8">{pad2(value)}</div>
           <FlipValue value={value} />
         </div>
-        {/* hinge line and side pins, above the flipping leaves */}
-        <span className="pointer-events-none absolute inset-x-0 top-1/2 z-20 h-[2px] -translate-y-1/2 bg-black/35" aria-hidden="true" />
-        <span className="pointer-events-none absolute -left-1.5 top-1/2 z-20 h-3 w-3 -translate-y-1/2 rounded-full bg-(--lp-ink) max-sm:bg-white" aria-hidden="true" />
-        <span className="pointer-events-none absolute -right-1.5 top-1/2 z-20 h-3 w-3 -translate-y-1/2 rounded-full bg-(--lp-ink) max-sm:bg-white" aria-hidden="true" />
+        {/* hinge line, above the flipping leaves */}
+        <span className="pointer-events-none absolute inset-x-0 top-1/2 z-20 h-px -translate-y-1/2 bg-black/40" aria-hidden="true" />
       </div>
-      <p className="mt-2 text-center text-[9px] font-semibold uppercase tracking-[0.1em] sm:mt-3 sm:text-xs sm:tracking-[0.16em] text-white/60 max-sm:text-(--lp-muted)">{label}</p>
+      <p className="mt-2.5 text-center text-[9px] font-semibold uppercase tracking-[0.14em] text-white/50 max-sm:text-(--lp-muted) sm:mt-3 sm:text-[11px] sm:tracking-[0.18em]">{label}</p>
     </div>
   );
 }
@@ -118,7 +115,7 @@ function Roadmap({ activeIdx, fraction }) {
 
   return (
     <div className="relative">
-      <div className="absolute left-[12.5%] right-[12.5%] top-4 h-[3px] -translate-y-1/2 rounded-full bg-white/15 max-sm:bg-(--lp-ink)/10" aria-hidden="true">
+      <div className="absolute left-[12.5%] right-[12.5%] top-3.5 h-0.5 -translate-y-1/2 rounded-full bg-white/10 max-sm:bg-(--lp-ink)/10" aria-hidden="true">
         <div
           className="h-full origin-left rounded-full bg-(--lp-yellow) transition-transform duration-1000 ease-out"
           style={{ transform: `scaleX(${fill})` }}
@@ -131,24 +128,25 @@ function Roadmap({ activeIdx, fraction }) {
           const active = i === activeIdx;
           return (
             <li key={n.label} className="flex flex-col items-center text-center" aria-current={active ? "step" : undefined}>
-              <span className="relative grid h-8 w-8 place-items-center">
-                {active && <span className="absolute inset-0 rounded-full bg-(--lp-yellow)/50 motion-safe:animate-ping" aria-hidden="true" />}
+              <span className="relative grid h-7 w-7 place-items-center">
+                {/* static halo marks "you are here" (no pulsing) */}
+                {active && <span className="absolute -inset-1.5 rounded-full bg-(--lp-yellow)/20" aria-hidden="true" />}
                 <span
-                  className={`relative grid h-8 w-8 place-items-center rounded-full ring-4 ring-(--lp-ink) max-sm:ring-(--lp-grey) ${
+                  className={`relative grid h-7 w-7 place-items-center rounded-full ring-4 ring-(--lp-ink) max-sm:ring-(--lp-grey) ${
                     isBoards
-                      ? "bg-(--lp-blue) text-white"
+                      ? "bg-white text-(--lp-ink) max-sm:bg-(--lp-ink) max-sm:text-white"
                       : done || active
                         ? "bg-(--lp-yellow) text-(--lp-ink)"
-                        : "border-2 border-white/25 bg-(--lp-ink-soft) text-white/40 max-sm:border-(--lp-ink)/20 max-sm:bg-white max-sm:text-(--lp-ink)/40"
+                        : "border border-white/20 bg-(--lp-ink-soft) text-white/35 max-sm:border-(--lp-ink)/20 max-sm:bg-white max-sm:text-(--lp-ink)/40"
                   }`}
                 >
-                  {isBoards ? <TargetIcon className="h-4 w-4" /> : done ? <CheckCircleIcon className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-current" />}
+                  {isBoards ? <TargetIcon className="h-3.5 w-3.5" /> : done ? <CheckCircleIcon className="h-3.5 w-3.5" /> : <span className="h-1.5 w-1.5 rounded-full bg-current" />}
                 </span>
               </span>
-              <span className={`mt-2.5 text-xs font-bold leading-tight sm:text-[13px] ${active ? "text-(--lp-yellow) max-sm:text-(--lp-blue-deep)" : done ? "text-white/80 max-sm:text-(--lp-ink)" : "text-white/55 max-sm:text-(--lp-muted)"}`}>
+              <span className={`mt-3 text-xs font-semibold leading-tight sm:text-[13px] ${active ? "text-white max-sm:text-(--lp-ink)" : done ? "text-white/75 max-sm:text-(--lp-ink)" : "text-white/50 max-sm:text-(--lp-muted)"}`}>
                 {n.label}
               </span>
-              <span className="mt-0.5 text-[10px] font-medium text-white/45 max-sm:text-(--lp-muted) sm:text-xs">{n.note}</span>
+              <span className={`mt-0.5 text-[10px] font-medium sm:text-xs ${active ? "text-(--lp-yellow) max-sm:text-(--lp-blue-deep)" : "text-white/40 max-sm:text-(--lp-muted)"}`}>{n.note}</span>
             </li>
           );
         })}
@@ -218,12 +216,10 @@ export default function ExamCountdownBanner() {
   const fraction = phaseEnd ? Math.min(1, Math.max(0, (now - phaseStart) / (phaseEnd - phaseStart))) : 0;
   const phase = PHASES[activeIdx];
 
-  const tones = [
-    "bg-(--lp-yellow) text-(--lp-ink) shadow-[0_0_60px_-10px_rgba(255,216,77,0.55)]",
-    "bg-(--lp-ink-soft) text-white ring-1 ring-white/10",
-    "bg-(--lp-ink-soft) text-white ring-1 ring-white/10",
-    "bg-(--lp-blue) text-white",
-  ];
+  // One calm tile colour; only the days figure carries the accent.
+  const tile = "bg-(--lp-ink-soft) text-white ring-1 ring-white/10";
+  const accentTile = "bg-(--lp-ink-soft) text-(--lp-yellow) ring-1 ring-white/10";
+  const tones = [accentTile, tile, tile, tile];
 
   return (
     <section className="py-8 md:py-14" aria-labelledby="exam-countdown-title">
@@ -242,63 +238,52 @@ export default function ExamCountdownBanner() {
 
       <div className={SHELL}>
         <Reveal className="relative">
-          <div className="relative overflow-hidden rounded-[28px] bg-(--lp-ink) px-5 py-8 text-white max-sm:bg-transparent max-sm:px-0 max-sm:py-2 max-sm:text-(--lp-ink) sm:rounded-[40px] sm:px-12 sm:py-14">
-            {/* background atmosphere */}
+          <div className="relative overflow-hidden rounded-[28px] bg-(--lp-ink) px-5 py-8 text-white max-sm:bg-transparent max-sm:px-0 max-sm:py-2 max-sm:text-(--lp-ink) sm:rounded-[32px] sm:px-12 sm:py-14 sm:shadow-[0_32px_64px_-32px_rgba(15,17,21,0.5)]">
+            {/* quiet atmosphere: two soft glows and a hairline highlight along the top edge */}
             <div className="pointer-events-none absolute inset-0 max-sm:hidden" aria-hidden="true">
-              <div className="absolute -right-32 -top-32 h-[26rem] w-[26rem] rounded-full border border-white/10" />
-              <div className="absolute -right-16 -top-16 h-[18rem] w-[18rem] rounded-full border border-white/10" />
-              <div className="absolute -right-4 -top-4 h-28 w-28 rounded-full sm:h-[10rem] sm:w-[10rem] bg-(--lp-blue)/80" />
-              <div className="absolute -bottom-40 left-[22%] h-80 w-80 rounded-full bg-(--lp-blue)/20" />
-              <div className="absolute -left-24 top-1/3 h-72 w-72 rounded-full bg-(--lp-yellow)/[0.07] blur-3xl" />
-              <div
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage: "radial-gradient(rgba(255,255,255,0.12) 1px, transparent 1.2px)",
-                  backgroundSize: "24px 24px",
-                  maskImage: "linear-gradient(to right, black, transparent 60%)",
-                  WebkitMaskImage: "linear-gradient(to right, black, transparent 60%)",
-                }}
-              />
+              <div className="absolute -left-28 -top-28 h-80 w-80 rounded-full bg-(--lp-yellow)/[0.07] blur-3xl" />
+              <div className="absolute -bottom-36 -right-28 h-[26rem] w-[26rem] rounded-full bg-(--lp-blue)/25 blur-3xl" />
+              <div className="absolute inset-x-12 top-0 h-px bg-linear-to-r from-transparent via-white/30 to-transparent" />
             </div>
 
-            <div className="relative grid items-center gap-8 sm:gap-10 lg:grid-cols-[1fr_auto_1.15fr] lg:gap-12">
+            <div className="relative grid items-center gap-8 sm:gap-10 lg:grid-cols-[1fr_auto_1.15fr] lg:gap-14">
               {/* ───────── left: the message ───────── */}
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-(--lp-yellow) px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider sm:gap-2 sm:px-3.5 sm:text-xs text-(--lp-ink)">
-                  <ClockIcon className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-2 rounded-full bg-white/[0.06] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/85 ring-1 ring-inset ring-white/15 max-sm:bg-(--lp-yellow) max-sm:text-(--lp-ink) max-sm:ring-0 sm:text-[11px]">
+                  <ClockIcon className="h-3.5 w-3.5 text-(--lp-yellow) max-sm:text-(--lp-ink)" />
                   Board exams are coming up
                 </span>
 
                 <div className="relative">
-                  <h2 id="exam-countdown-title" className="mt-4 max-w-md max-sm:pr-24 text-balance font-(family-name:--lp-font) text-[1.75rem] font-bold leading-[1.05] tracking-tight sm:text-5xl">
-                  Boards are <span className="text-(--lp-yellow)">{days} days</span> away.
-                  <span className="mt-1 block text-white/90 max-sm:text-(--lp-ink)">Practise like it.</span>
-                </h2>
+                  <h2 id="exam-countdown-title" className="mt-5 max-w-md text-balance font-(family-name:--lp-font) text-[1.75rem] font-bold leading-[1.08] tracking-tight max-sm:pr-24 sm:text-[2.75rem]">
+                    Boards are <span className="text-(--lp-yellow) max-sm:text-(--lp-ink)">{days} days</span> away.
+                    <span className="mt-1 block text-white/55 max-sm:text-(--lp-ink)">Practise like it.</span>
+                  </h2>
                   <MobileClock now={now} />
                 </div>
 
-                <p className="mt-3 max-w-sm max-sm:hidden text-[13px] leading-5 text-white/65 max-sm:text-(--lp-muted) sm:mt-4 sm:text-base sm:leading-6">
+                <p className="mt-4 max-w-sm text-base leading-7 text-white/65 max-sm:hidden">
                   Get exam ready with focused test series practice — every test you take now is one less surprise on exam day.
                 </p>
 
-                <div className="mt-4 flex flex-wrap gap-1.5 max-sm:hidden sm:mt-5 sm:gap-2">
+                <ul className="mt-6 space-y-2.5 max-sm:hidden">
                   {["Chapter-wise tests", "Full-length mocks", "Per-question reports"].map((perk) => (
-                    <span key={perk} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/85 max-sm:bg-(--lp-grey) max-sm:text-(--lp-ink) max-sm:ring-0 sm:px-3 sm:py-1.5 sm:text-xs ring-1 ring-white/10">
-                      <CheckCircleIcon className="h-3.5 w-3.5 text-(--lp-yellow)" />
+                    <li key={perk} className="flex items-center gap-2.5 text-sm font-medium text-white/80">
+                      <CheckCircleIcon className="h-4 w-4 shrink-0 text-(--lp-yellow)" />
                       {perk}
-                    </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
 
-                <div className="mt-6 max-sm:hidden sm:mt-8">
+                <div className="mt-8 max-sm:hidden">
                   <PillButton tone="yellow" className="w-full sm:w-auto [&>span:first-child]:flex-1 [&>span:first-child]:text-center sm:[&>span:first-child]:flex-none" onClick={() => navigate("/test-series")}>
                     Start practising today
                   </PillButton>
                 </div>
               </div>
 
-              {/* ticket perforation */}
-              <div className="hidden h-full min-h-[200px] border-l-2 border-dashed border-white/20 lg:block" aria-hidden="true" />
+              {/* hairline divider */}
+              <div className="hidden h-full min-h-[240px] w-px bg-linear-to-b from-transparent via-white/15 to-transparent lg:block" aria-hidden="true" />
 
               {/* ───────── right: the clock + roadmap ───────── */}
               <div>
@@ -307,40 +292,29 @@ export default function ExamCountdownBanner() {
                 </p>
 
                 {phase && (
-                  <p className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/[0.07] px-3 py-1.5 text-[11px] font-semibold sm:mb-4 sm:px-3.5 sm:text-xs text-white/80 ring-1 ring-white/10 max-sm:bg-(--lp-grey) max-sm:text-(--lp-ink)/80 max-sm:ring-(--lp-line)">
-                    <span className="relative grid h-2 w-2 place-items-center" aria-hidden="true">
-                      <span className="absolute inset-0 rounded-full bg-(--lp-yellow) motion-safe:animate-ping" />
-                      <span className="relative h-2 w-2 rounded-full bg-(--lp-yellow)" />
+                  <p className="mb-4 inline-flex items-center gap-2.5 text-xs font-medium text-white/65 max-sm:rounded-full max-sm:bg-(--lp-grey) max-sm:px-3 max-sm:py-1.5 max-sm:text-(--lp-ink)/80 max-sm:ring-1 max-sm:ring-(--lp-line)">
+                    <span className="h-1.5 w-1.5 rounded-full bg-(--lp-yellow) shadow-[0_0_0_4px_rgba(255,216,77,0.18)]" aria-hidden="true" />
+                    <span>
+                      {weeks} weeks to go · Right now: <span className="font-semibold text-white max-sm:text-(--lp-blue-deep)">{phase.label}</span>
                     </span>
-                    {weeks} weeks to go · Right now: <span className="text-(--lp-yellow) max-sm:text-(--lp-blue-deep)">{phase.label}</span>
                   </p>
                 )}
 
-                <div className="flex items-start gap-2.5 sm:gap-4" role="img" aria-label={`${days} days, ${clock[1].value} hours, ${clock[2].value} minutes left`}>
+                <div className="flex items-start gap-2.5 sm:gap-3" role="img" aria-label={`${days} days, ${clock[1].value} hours, ${clock[2].value} minutes left`}>
                   {clock.map((c, i) => (
                     <ClockCard key={c.label} label={c.label} value={c.value} tone={tones[i]} grow={i === 0} />
                   ))}
                 </div>
 
-                <div className="mt-6 rounded-2xl bg-white/[0.04] px-3 pb-4 pt-4 sm:mt-8 sm:rounded-3xl sm:pt-5 ring-1 ring-white/10 max-sm:bg-(--lp-grey) max-sm:ring-(--lp-line) sm:px-5">
-                  <p className="mb-3 px-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/50 max-sm:text-(--lp-muted) sm:text-xs">Your prep roadmap</p>
+                <div className="mt-7 rounded-2xl bg-white/[0.03] px-3 pb-5 pt-4 ring-1 ring-white/10 max-sm:bg-(--lp-grey) max-sm:ring-(--lp-line) sm:mt-8 sm:px-6 sm:pt-5">
+                  <p className="mb-4 px-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45 max-sm:text-(--lp-muted) sm:text-[11px]">Your prep roadmap</p>
                   <Roadmap activeIdx={activeIdx} fraction={fraction} />
                 </div>
 
-                <p className="mt-3 text-[11px] leading-4 text-white/50 max-sm:text-(--lp-muted) sm:mt-4 sm:text-xs sm:leading-5">Expected CBSE exam season start: 15 Feb 2027; official dates may change. Roadmap is a suggested plan.</p>
+                <p className="mt-4 text-[11px] leading-4 text-white/45 max-sm:text-(--lp-muted) sm:text-xs sm:leading-5">Expected CBSE exam season start: 15 Feb 2027; official dates may change. Roadmap is a suggested plan.</p>
               </div>
             </div>
           </div>
-
-          {/* ticket notches */}
-          <span className="pointer-events-none absolute -left-5 top-1/2 hidden h-10 w-10 -translate-y-1/2 rounded-full bg-white sm:block" aria-hidden="true" />
-          <span className="pointer-events-none absolute -right-5 top-1/2 hidden h-10 w-10 -translate-y-1/2 rounded-full bg-white sm:block" aria-hidden="true" />
-          <Sticker
-            text="PRACTICE • EVERY • DAY • "
-            className="absolute -top-7 right-10 hidden h-24 w-24 -rotate-12 bg-(--lp-blue) text-white shadow-[0_14px_30px_rgba(15,17,21,0.3)] ring-4 ring-white md:grid"
-          >
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-(--lp-yellow) text-(--lp-ink)"><ArrowUpRight className="h-4 w-4" /></span>
-          </Sticker>
         </Reveal>
       </div>
     </section>
