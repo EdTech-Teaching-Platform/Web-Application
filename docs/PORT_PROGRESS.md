@@ -3697,3 +3697,9 @@ backslash.
 - New `src/public/components/landing/FoundersSection.jsx` (id `founders`), added to `LandingPage.jsx` between the educators carousel and testimonials. Four founder cards (colour-block top, portrait, role, bio, quote, focus tags) plus a founding-story band with a 2018-to-today timeline, using only the existing `--lp-*` theme, `Reveal`, `SectionHead`, `Squiggle` and the shared icons.
 - All names, bios, quotes and milestones are dummy copy; portraits are placeholder male portraits (Unsplash) that fall back to initials. Social icons are static marks (no real URLs). Replace `FOUNDERS` / `MILESTONES` before launch.
 - Not added to the header nav (it already has five links). No routes, data or database changes. Test: `tests/founders-section.test.jsx`.
+
+## QA 30 Nov: re-registering after an admin delete
+
+- **Bug:** a student deleted by an admin signs up again with the same email and still sees "deleted by the administrator". The Auth soft delete had already freed the email (checked in Auth: deleted users carry scrambled emails), so the cause was `public_account_notice`, which only read `profiles`: the old profile keeps the real email and the new sign-up has no profile row with it yet (or can't sign in before confirming the email).
+- **Migration `20261130100000_admin_qa_nov30_fixes.sql`** (needs 20261130090000; NOT applied): `public_account_notice` (ours) answers `deleted: false` when a live Auth user that is not itself a deleted account holds the email. No table, RLS or lead-table change. Rollback: `scripts/rollback_20261130100000_admin_qa_nov30_fixes.sql`.
+- **Open:** apply with "approved:", then retest: delete a test student, register again with the same email, confirm, sign in.
