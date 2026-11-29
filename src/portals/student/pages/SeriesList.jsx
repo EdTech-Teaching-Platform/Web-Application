@@ -16,18 +16,20 @@ import { peekPublicList, studentSeriesApi } from "../services/studentSeriesApi";
 import { isNotAvailable } from "../services/studentRpc";
 import { formatMinutes, priceLabel } from "../utils/format";
 import LoginPrompt from "../../../public/components/LoginPrompt";
+import { matchesSearch } from "../../../utils/searchMatch";
 
 const PAGE_SIZE = 12;
 const LEVEL_ORDER = ["beginner", "intermediate", "advanced"];
 
 // The catalogue is small, so student mode loads every live series (the RPC
-// returns up to 50 per page) and filters + pages on the client. Search and
-// the exam-category chips still go to the server.
-async function listAll({ search, category }) {
-  const first = await studentSeriesApi.list({ search, category, page: 1, size: 50 });
+// returns up to 50 per page) and filters + pages on the client. The exam-category
+// chips go to the server; the search text is matched on the client (30 Nov) so
+// case, partial words, word order and punctuation never hide a series.
+async function listAll({ category }) {
+  const first = await studentSeriesApi.list({ category, page: 1, size: 50 });
   let items = first.items ?? [];
   for (let p = 2; p <= Math.min(first.total_pages ?? 1, 10); p += 1) {
-    const next = await studentSeriesApi.list({ search, category, page: p, size: 50 });
+    const next = await studentSeriesApi.list({ category, page: p, size: 50 });
     items = items.concat(next.items ?? []);
   }
   return { ...first, items, total: items.length, total_pages: 1 };
@@ -152,7 +154,7 @@ export default function SeriesList({ publicMode = false }) {
     return () => clearTimeout(id);
   }, [draft, q, params, setParams]);
 
-  const key = publicMode ? "public" : `${q}|${category}`;
+  const key = publicMode ? "public" : `${category}`;
   // Repeat visitors see the last known list immediately; the fresh one swaps in
   // when it arrives, and a failed refresh never replaces a list that is showing.
   const [snapshot] = useState(() => {
@@ -162,7 +164,7 @@ export default function SeriesList({ publicMode = false }) {
   const { data: fetched, error: fetchError, loading: fetching, reload, setData } = useStudentData(
     () => (publicMode
       ? studentSeriesApi.publicListCached(50).then((items) => ({ items, total: items.length, total_pages: 1, categories: [] }))
-      : listAll({ search: q, category })),
+      : listAll({ category })),
     key,
   );
   const data = fetched ?? snapshot;
@@ -180,18 +182,17 @@ export default function SeriesList({ publicMode = false }) {
     return found.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   }, [data]);
 
-  // Public mode also filters its (small) list by the search text on the client.
+  // Both modes filter the loaded list by the search text on the client.
   const filtered = useMemo(() => {
-    const needle = publicMode ? q.toLowerCase() : "";
     return (data?.items ?? []).filter((s) => {
-      if (needle && ![s.title, richTextToPlain(s.description), s.subject, s.exam].some((v) => v?.toLowerCase().includes(needle))) return false;
+      if (q && !matchesSearch([s.title, richTextToPlain(s.description), s.subject, s.exam, s.level, s.category, s.category_name], q)) return false;
       if (subject && s.subject !== subject) return false;
       if (level && s.level !== level) return false;
       if (price === "free" && !s.is_free) return false;
       if (price === "paid" && s.is_free) return false;
       return true;
     });
-  }, [data, publicMode, q, subject, level, price]);
+  }, [data, q, subject, level, price]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);

@@ -3705,3 +3705,5 @@ backslash.
 - **Open:** apply with "approved:", then retest: delete a test student, register again with the same email, confirm, sign in.
 
 - **Series detail header (30 Nov):** the description under the title was cut after 2 lines (`line-clamp-2`); it now shows two lines with a "See more" / "See less" toggle (`SeriesSummary` in `src/portals/student/pages/SeriesDetail.jsx`). The series cards in the lists keep their short preview.
+
+- **Test series search (30 Nov):** the list search (landing hero, `?q=`, student and public lists) now matches ignoring case, accents and punctuation, partial words and any word order (`src/utils/searchMatch.js`, used in `SeriesList.jsx`). Student mode no longer sends the search text to `student_list_series` (it loads the whole small list and filters on the client, as public mode already did); no database change. Test: `tests/search-match.test.js`.
