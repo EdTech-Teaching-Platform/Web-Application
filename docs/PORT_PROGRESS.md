@@ -3707,3 +3707,32 @@ backslash.
 - **Series detail header (30 Nov):** the description under the title was cut after 2 lines (`line-clamp-2`); it now shows two lines with a "See more" / "See less" toggle (`SeriesSummary` in `src/portals/student/pages/SeriesDetail.jsx`). The series cards in the lists keep their short preview.
 
 - **Test series search (30 Nov):** the list search (landing hero, `?q=`, student and public lists) now matches ignoring case, accents and punctuation, partial words and any word order (`src/utils/searchMatch.js`, used in `SeriesList.jsx`). Student mode no longer sends the search text to `student_list_series` (it loads the whole small list and filters on the client, as public mode already did); no database change. Test: `tests/search-match.test.js`.
+
+- **Founders section, six founders (30 Nov):** `src/public/components/landing/FoundersSection.jsx` is a compact team strip: six arch portraits in one row (three per row on phones); choosing one (click, or arrow keys / Home / End) opens that founder's quote, bio, focus and profile marks in one panel below (`role=tablist` / `tabpanel`). About one card tall instead of six. Tones in fixed order: yellow, cyan, blue, orange, ink, soft blue (no new hex; rotation-4 is still unconfirmed and unused). Two new PLACEHOLDER founders (Priya Nair, Ananya Iyer) with placeholder photos, bios and quotes; the stat tiles read 90+ / 6 / 2018. Replace all of it with the real team before launch. Test updated (six tabs, selection by click and keys).
+
+- **Landing order (30 Nov):** "Meet the founders" now comes before the "Find your test series" (class picker) section and the Test Series showcase (`src/public/pages/LandingPage.jsx`, a one-block move; no route or content change).
+
+- **Founders section (30 Nov):** the dark "Our mission" founding-story box (and its milestones list) was removed from `FoundersSection.jsx`; the section now ends with the founder strip and panel.
+
+- **Landing page (30 Nov):** the dark "Practise anytime, anywhere" block (device mockup, "coming soon" store badges, feature chips and the closing "Join Universal Learning" button) was removed from `LandingPage.jsx`, with its now-unused imports. `components/landing/DeviceMockup.jsx` is left in the repo, unused.
+
+- **Founders: Deepak Gupta (30 Nov):** moved to third place and filled from his founder form (`Deepak_Gupta_Founder_Details_Filled.docx`): name, role "Co-Founder – Universal Learning Platform", focus "Educational Platform Development", quote, and photo (`public/founders/deepak-gupta.jpg`). The bio is the "Short Bio (For Website)" text supplied in chat (20 years, Class 11/12 + competitive, test-series design); the form's own bio sentence is not used. His panel adds a facts strip (20 years / Class 11 & 12 / Mathematics), bold highlights in the bio and an Expertise list; other founders stay on the simple panel (`facts` / `expertise` / `marks` are optional per founder). Open: the form says Co-Founder, the bio says Co-Lead; LinkedIn was left blank (marks stay static). Test: Deepak is third and his details render.
+
+- **Founders: Anuragi Raman (30 Nov):** fills the second slot (replacing the Muhammad Ahmed placeholder) from `Anuragi_Details_Filled.docx`: role "Mentor", focus "Education", subtitle "Co-founder & CEO, CollegeDoors", bio and quote verbatim, photo `public/founders/anuragi-raman.jpg`, and a real LinkedIn link (opens in a new tab). His panel highlights "30 years" plus a "Studied at" pair (IIT Kharagpur, IIM Ahmedabad) in the facts strip, bolds those phrases in the bio, and lists "Experience in" chips (Ed Tech, Education system management, Corporate leadership, Entrepreneurship). Facts tiles now take an optional `tone` (ink / blue). Open: his quote is 21 words (the form's guide says max 15); the section still says "founders" and the stat tile "6 founders" while his role is Mentor. Test added.
+
+- **Founders panel (30 Nov):** removed the sparkle star on the quote block and the X (Twitter) mark from the founder panel; only the LinkedIn mark remains (a real link where a profile URL exists). Unused `Sparkle` / `XSocialIcon` imports dropped.
+
+- **Founders panel (30 Nov):** the left-hand quote column was removed; the founder panel is now one full-width card (thin accent bar in the founder's colour, then name / role / focus, bio with bold highlights, facts strip, expertise chips). The quote is no longer shown (the `quote` fields stay in the data, unused). Tests updated.
+
+- **Founders portraits (30 Nov):** the arch frame, colour blocks, rings and dot patterns were removed from the founder tiles. Each tile is now a clean 4:5 portrait card with the photo filling the frame (`object-position` near the top so faces stay framed), a soft bottom fade, a thin ring (ink ring when selected) and the name / focus below, so photos with different backgrounds sit the same way. The panel's top bar is a single brand blue. Per-founder tones were dropped.
+
+- **Founders (30 Nov):** Anuragi's portrait card shows "Mentor" under his name (`tileLabel`); the other cards still show their focus area. His panel keeps role Mentor and the Education focus tag.
+
+- **Founders (30 Nov):** detail panel redesigned: focus tag above name, divider, "About" column with yellow-marked highlights, uniform "at a glance" stat card on the right (stacks on mobile), expertise chips under a divider; removed the "select another founder" hint.
+- **Founders (30 Nov):** panel v3: stats moved to a compact 3-column strip under the header (removes tall side card and vertical gap), full-width bio with underline highlights, expertise chips inline with their label.
+- **Founders (30 Nov):** removed underline highlights (key phrases now semibold ink only); bio spans the full panel width.
+- **Founders (30 Nov):** expertise chips restyled: no dot, rounded-lg tags with hairline border on light grey, ink text.
+- **Founders (30 Nov):** Deepak portrait card shows "Co-Founder" under his name (`tileLabel`); his panel keeps the Educational Platform Development tag.
+- **Founders (30 Nov):** compacted to fit one screen: square portraits on lg, tighter spacing, header merged (name; role · subtitle; focus tag beside LinkedIn), smaller padding/bio/chips.
+- **Founders (30 Nov):** declutter pass: removed focus chip from panel header, stats as open hairline strip, medium-weight highlights, lighter expertise tags without divider.
+- **Founders (30 Nov):** 4th founder renamed Muhammad Ahmad, 5th renamed Rehan (placeholder bios/photos unchanged).

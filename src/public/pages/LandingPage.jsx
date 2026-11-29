@@ -18,8 +18,6 @@ import StatCard from "../../components/ui/StatCard";
 import Marquee from "../../components/ui/Marquee";
 import { imageForPerson, imgFallback, heroPhoto } from "../../utils/stockImages";
 import {
-  GoogleIcon,
-  AppleIcon,
   PlayIcon,
 } from "../../components/ui/icons";
 
@@ -35,8 +33,7 @@ import TestSeriesShowcase from "../components/landing/TestSeriesShowcase";
 import EducatorsCarousel from "../components/landing/EducatorsCarousel";
 import FoundersSection from "../components/landing/FoundersSection";
 import FaqSection from "../components/landing/FaqSection";
-import DeviceMockup from "../components/landing/DeviceMockup";
-import { Reveal, PillButton, SectionHead, Squiggle } from "../components/landing/LandingUI";
+import { Reveal, PillButton, SectionHead } from "../components/landing/LandingUI";
 
 // No course/educator preview video is speced for this page today. If one
 // is added later: design.md bans auto-play everywhere — render a static
@@ -176,6 +173,9 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ───────────────────── MEET THE FOUNDERS ───────────────────── */}
+      <FoundersSection />
+
       {/* ────────────── FIND YOUR TEST SERIES ("Courses" anchor) ────────────── */}
       <section id="courses" className="scroll-mt-24 py-12 md:py-20">
         <div className={SHELL}>
@@ -201,9 +201,6 @@ export default function LandingPage() {
       {/* ───────────── BUILT BY EXPERT EDUCATORS (carousel) ───────────── */}
       <EducatorsCarousel />
 
-      {/* ───────────────────── MEET THE FOUNDERS ───────────────────── */}
-      <FoundersSection />
-
       {/* ──────────────────────── TESTIMONIALS ───────────────────────── */}
       <section id="testimonials" className="scroll-mt-24 bg-(--lp-blue-tint) py-16 md:py-28">
         <div className={SHELL}>
@@ -220,92 +217,6 @@ export default function LandingPage() {
 
       {/* ─────────────────────────── FAQ ─────────────────────────────── */}
       <FaqSection items={FAQ_ITEMS} />
-
-      {/* ───────────────────── LEARN ANYWHERE / CTA ───────────────────── */}
-      {/* The platform is responsive today; the app-store badges below are
-          presentational placeholders (no real mobile app exists yet),
-          flagged rather than linked to fabricated store URLs. */}
-      <section className="pb-20 pt-10 md:pb-28 md:pt-14">
-        <div className={SHELL}>
-          <div className="relative overflow-hidden rounded-[32px] bg-(--lp-ink) p-5 text-white sm:rounded-[44px] sm:p-10 lg:p-14">
-            <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-              <div className="absolute -left-20 -top-24 h-80 w-80 rounded-full bg-(--lp-blue)/80 blur-2xl" />
-              <div className="absolute -bottom-28 right-10 h-72 w-72 rounded-full bg-(--lp-yellow)/45 blur-2xl" />
-              <div
-                className="absolute inset-0 opacity-60"
-                style={{
-                  backgroundImage: "radial-gradient(rgba(255,255,255,0.14) 1px, transparent 1.3px)",
-                  backgroundSize: "26px 26px",
-                  maskImage: "radial-gradient(ellipse at 70% 50%, black 0%, transparent 70%)",
-                  WebkitMaskImage: "radial-gradient(ellipse at 70% 50%, black 0%, transparent 70%)",
-                }}
-              />
-            </div>
-            <div className="relative grid items-center gap-8 sm:gap-10 md:grid-cols-2">
-              <Reveal className="relative order-2 mx-auto w-full max-w-xl md:order-1 md:max-w-none">
-                <DeviceMockup />
-              </Reveal>
-              <Reveal delay={100} className="order-1 flex flex-col items-start md:order-2">
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-semibold tracking-wide ring-1 ring-white/15 sm:px-3.5 sm:text-xs">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 text-(--lp-yellow)" aria-hidden="true">
-                    <rect x="2.5" y="5" width="14" height="10" rx="1.6" />
-                    <path d="M1 18.5h17" />
-                    <rect x="16.5" y="9" width="5" height="9.5" rx="1.2" />
-                  </svg>
-                  Any Device
-                </span>
-                <h2 className="mt-4 font-(family-name:--lp-font) text-[2.1rem] font-bold leading-[1.05] tracking-[-0.025em] sm:mt-5 sm:text-6xl">
-                  Practise anytime,{" "}
-                  <span className="relative inline-block text-(--lp-yellow)">
-                    anywhere.
-                    <Squiggle className="absolute -bottom-2 left-0 h-3 w-full text-(--lp-blue) sm:-bottom-3 sm:h-4" />
-                  </span>
-                </h2>
-                <p className="mt-3 max-w-md text-sm leading-relaxed text-white/70 sm:mt-5 sm:text-base">
-                  The web platform works across desktop and mobile browsers today, so you can start a test series, sit a timed test or read your report from whatever device is in front of you.
-                </p>
-                <div className="mt-5 grid w-full grid-cols-2 gap-2.5 sm:mt-6 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-3">
-                  {/* Presentational only -- no dedicated mobile app exists yet
-                      (no FAQ entry covers it now). Not links: no real store URLs to
-                      point at, so these render as static badges. */}
-                  <span className="inline-flex min-w-0 items-center gap-2.5 rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-white/15 sm:min-w-[150px] sm:gap-3 sm:px-4" title="Coming soon -- no mobile app yet">
-                    <GoogleIcon className="h-5 w-5 shrink-0" />
-                    <span className="text-left leading-tight"><span className="block text-[8px] font-medium uppercase tracking-wide text-white/65 sm:text-[9px]">Coming soon on</span><span className="block text-[13px] font-semibold sm:text-sm">Google Play</span></span>
-                  </span>
-                  <span className="inline-flex min-w-0 items-center gap-2.5 rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-white/15 sm:min-w-[150px] sm:gap-3 sm:px-4" title="Coming soon -- no mobile app yet">
-                    <AppleIcon className="h-5 w-5 shrink-0" />
-                    <span className="text-left leading-tight"><span className="block text-[8px] font-medium uppercase tracking-wide text-white/65 sm:text-[9px]">Coming soon on</span><span className="block text-[13px] font-semibold sm:text-sm">App Store</span></span>
-                  </span>
-                </div>
-                <div className="mt-6 grid w-full grid-cols-2 gap-2 sm:mt-8 sm:gap-2.5">
-                  {[
-                    "Timed practice tests",
-                    "Instant scoring",
-                    "Detailed reports",
-                    "Attempt history",
-                    "Retake and compare",
-                    "Works on any browser",
-                  ].map((item, i) => (
-                    <Reveal key={item} delay={i * 60}>
-                      <div className="flex h-full items-start gap-2 rounded-xl bg-white/[0.06] px-2.5 py-2 text-[13px] leading-snug text-white/90 ring-1 ring-white/10 transition-[background-color,transform] duration-200 ease-out hover:-translate-y-0.5 hover:bg-white/10 sm:items-center sm:gap-2.5 sm:px-3 sm:py-2.5 sm:text-sm">
-                        <span className="mt-px grid h-4 w-4 shrink-0 place-items-center rounded-full bg-(--lp-yellow) text-(--lp-ink) sm:mt-0 sm:h-5 sm:w-5">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" className="h-2.5 w-2.5 sm:h-3 sm:w-3" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-                        </span>
-                        {item}
-                      </div>
-                    </Reveal>
-                  ))}
-                </div>
-                <div className="mt-7 w-full sm:mt-9 sm:w-auto">
-                  <PillButton tone="yellow" className="w-full sm:w-auto [&>span:first-child]:flex-1 [&>span:first-child]:text-center sm:[&>span:first-child]:flex-none" onClick={() => navigate("/register")}>
-                    Join Universal Learning
-                  </PillButton>
-                </div>
-              </Reveal>
-            </div>
-          </div>
-        </div>
-      </section>
 
       <SiteFooter />
     </div>
