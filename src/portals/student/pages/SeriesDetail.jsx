@@ -19,6 +19,24 @@ import { SeriesBanner } from "../components/TestImages";
 import RichTextBlock from "../../../components/common/RichTextBlock";
 import { richTextToPlain } from "../../../utils/richText";
 
+// Header description: two lines with "See more" when it is long (30 Nov).
+const SUMMARY_PREVIEW_CHARS = 150;
+function SeriesSummary({ text }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > SUMMARY_PREVIEW_CHARS;
+  return (
+    <div className="mt-2 max-w-2xl">
+      <p className={`text-sm leading-relaxed text-(--lp-muted) sm:text-[15px] ${long && !open ? "line-clamp-2" : ""}`}>{text}</p>
+      {long && (
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+          className="mt-1 text-sm font-semibold text-(--lp-ink) underline-offset-4 hover:underline">
+          {open ? "See less" : "See more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function testState(test, enrolled) {
   const now = Date.now();
   if (!enrolled) return { kind: "locked", label: "Enrol to start" };
@@ -183,7 +201,7 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-(--lp-muted)">{eyebrow}</p>
           <h1 className="mt-2 break-words font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-(--lp-ink) sm:text-[2.25rem]">{series.title}</h1>
-          {summary && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-(--lp-muted) sm:text-[15px]">{summary}</p>}
+          {summary && <SeriesSummary text={summary} />}
         </div>
         <div className="shrink-0">
           {enrolled ? (

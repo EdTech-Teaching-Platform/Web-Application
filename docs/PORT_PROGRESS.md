@@ -3704,4 +3704,4 @@ backslash.
 - **Migration `20261130100000_admin_qa_nov30_fixes.sql`** (needs 20261130090000; NOT applied): `public_account_notice` (ours) answers `deleted: false` when a live Auth user that is not itself a deleted account holds the email. No table, RLS or lead-table change. Rollback: `scripts/rollback_20261130100000_admin_qa_nov30_fixes.sql`.
 - **Open:** apply with "approved:", then retest: delete a test student, register again with the same email, confirm, sign in.
 
-- **Series detail header (30 Nov):** the description under the title was cut after 2 lines (`line-clamp-2`); it now shows in full (`src/portals/student/pages/SeriesDetail.jsx`). The series cards in the lists keep their short preview.
+- **Series detail header (30 Nov):** the description under the title was cut after 2 lines (`line-clamp-2`); it now shows two lines with a "See more" / "See less" toggle (`SeriesSummary` in `src/portals/student/pages/SeriesDetail.jsx`). The series cards in the lists keep their short preview.
