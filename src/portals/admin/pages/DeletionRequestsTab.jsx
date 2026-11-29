@@ -6,9 +6,11 @@ import PageToast from "../../../components/feedback/Toast";
 
 // Help Desk > Deletion Requests (QA #21, 20261111090000): students' and
 // educators' delete-account requests. Approve blocks the account in SQL
-// (student blocked / educator suspended), then bans its sign-in with
-// set-user-ban (a failure is a warning with Retry). Reject notifies the user.
-// The data deletion itself is done by hand afterwards.
+// (student blocked / educator suspended), then removes its sign-in and frees
+// the email with admin-delete-student (QA 29 Nov; it used to ban only, so the
+// person couldn't register again). A failure is a warning with Retry; an
+// approved request also has "Remove sign-in" to finish an older approval.
+// Reject notifies the user.
 const PAGE_SIZE = 8;
 const STATUSES = ["pending", "approved", "rejected", "cancelled", "all"];
 const label = (value) => String(value || "").replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -26,18 +28,32 @@ export default function DeletionRequestsTab({ api = accountDeletionsApi }) {
   const list = useRpc(listRequest);
   useEffect(() => { setPage(1); }, [search, status]);
 
-  const ban = (row) => Promise.resolve()
-    .then(() => api.ban(row.userId, "Account deletion approved"))
-    .then(() => true)
+  const removeSignIn = (row) => Promise.resolve()
+    .then(() => api.removeSignIn(row.userId, "Account deletion approved"))
+    .then((r) => {
+      if (r?.authDeleted === false) throw new Error(r.authError || "its sign-in couldn't be removed");
+      return true;
+    })
     .catch((e) => {
       setToast({
         tone: "warning",
-        message: `${row.name || "The account"} is blocked in the app, but the sign-in ban failed: ${e?.message || "unknown error"}`,
+        message: `${row.name || "The account"} is blocked in the app, but removing its sign-in failed: ${e?.message || "unknown error"}`,
         actionLabel: "Retry",
-        onAction: () => ban(row).then((ok) => ok && setToast({ tone: "success", message: "Sign-in ban applied." })),
+        onAction: () => removeSignIn(row).then((ok) => ok && setToast({ tone: "success", message: "Sign-in removed; the email can register again." })),
       });
       return false;
     });
+
+  const finish = async () => {
+    if (busy || !selected) return;
+    setBusy(true);
+    const row = selected;
+    if (await removeSignIn(row)) {
+      setToast({ tone: "success", message: `${row.name || "The account"}'s sign-in is removed; the email can register again.` });
+      setSelected(null);
+    }
+    setBusy(false);
+  };
 
   const decide = async (decision) => {
     if (busy || !selected) return;
@@ -48,7 +64,7 @@ export default function DeletionRequestsTab({ api = accountDeletionsApi }) {
       setSelected(null);
       list.refetch().catch(() => {});
       if (decision === "approved") {
-        if (await ban(row)) setToast({ tone: "success", message: `Approved. ${row.name || "The account"} can no longer sign in; delete its data next.` });
+        if (await removeSignIn(row)) setToast({ tone: "success", message: `Approved. ${row.name || "The account"} is deleted and can no longer sign in; the email can register again.` });
       } else {
         setToast({ tone: "success", message: "Request rejected. The user has been notified." });
       }
@@ -90,7 +106,7 @@ export default function DeletionRequestsTab({ api = accountDeletionsApi }) {
       <p>{selected.email} · {selected.selfService ? "deleted" : "requested"} {when(selected.createdAt, true)} · {selected.selfService ? "Deleted by the user (no approval needed)" : label(selected.status)}</p>
       <p>{selected.reason ? `Reason: ${selected.reason}` : "No reason given."}</p>
       {selected.status === "pending" ? <>
-        <p>Approving blocks the account at once (a student is blocked, an educator suspended) and bans its sign-in. Delete the account's data afterwards.</p>
+        <p>Approving deletes the account: it is blocked at once (a student is blocked, an educator suspended), its sign-in is removed and the email can be used to register again.</p>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (shown to the user if rejected)" maxLength={1000} />
       </> : <p>
         {selected.decidedAt ? `Decided ${when(selected.decidedAt, true)}${selected.decidedByName ? ` by ${selected.decidedByName}` : ""}` : ""}
@@ -99,6 +115,8 @@ export default function DeletionRequestsTab({ api = accountDeletionsApi }) {
       <div className="ul-audit-modal__actions">
         {selected.status === "pending" && <button type="button" className="ul-btn ul-btn--primary" disabled={busy} onClick={() => decide("approved")}>Approve and block</button>}
         {selected.status === "pending" && <button type="button" className="ul-btn ul-btn--ghost" disabled={busy} onClick={() => decide("rejected")}>Reject</button>}
+        {selected.status === "approved" && <button type="button" className="ul-btn ul-btn--ghost" disabled={busy} onClick={finish}
+          title="Removes the sign-in and frees the email (for approvals made before 29 Nov, which only banned it)">Remove sign-in</button>}
         <button type="button" className="ul-btn ul-btn--ghost" onClick={() => setSelected(null)}>Close</button>
       </div>
     </div></div>}

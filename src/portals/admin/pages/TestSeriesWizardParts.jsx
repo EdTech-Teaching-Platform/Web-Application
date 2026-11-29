@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconClose, IconUpload, IconDownload, IconSearch } from "../components/icons";
 import { DIFFICULTY, DIFFICULTY_LABEL, SUBJECT_OPTIONS } from "../data/testSeriesMock";
-import { QTYPE, QUESTION_TYPE_OPTIONS, SUBJECTIVE_BLOCKED_MESSAGE, isBlockedQuestionType, normalizeQuestionType, questionTypeLabel, validateQuestionDraft } from "../data/questionTypes";
+import { QTYPE, QUESTION_TYPE_OPTIONS, SUBJECTIVE_BLOCKED_MESSAGE, isBlockedQuestionType, isWrittenType, normalizeQuestionType, questionTypeLabel, validateQuestionDraft } from "../data/questionTypes";
 import QuestionTypePicker, { QuestionAnswerFields } from "../components/QuestionTypePicker";
 import ComingSoonBadge from "../components/ComingSoonBadge";
 import {
@@ -175,10 +175,13 @@ export function QuestionEditor({ initial, defaults, onSave, onClose }) {
               <input type="text" value={q.topic} onChange={(e) => set({ topic: e.target.value })} />
             </div>
           </div>
-          <div className="ul-ts-form-row">
-            <label>Explanation (optional)</label>
-            <textarea value={q.explanation} onChange={(e) => set({ explanation: e.target.value })} />
-          </div>
+          {/* QA 29 Nov: no answer explanation for written questions (it read as a model answer) */}
+          {!isWrittenType(q.type) && (
+            <div className="ul-ts-form-row">
+              <label>Explanation (optional)</label>
+              <textarea value={q.explanation} onChange={(e) => set({ explanation: e.target.value })} />
+            </div>
+          )}
         </div>
       )}
     </WizModal>

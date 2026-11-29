@@ -158,8 +158,7 @@ begin
   perform pg_temp.as_service();
   perform pg_temp.expect_error(format('select public.adm_account_delete_by_admin(%L, %L, null)', pg_temp.id('e1'), pg_temp.id('s1')), '42501');
   perform pg_temp.ok(true, 'a non-admin caller is refused');
-  perform pg_temp.expect_error(format('select public.adm_account_delete_by_admin(%L, %L, null)', pg_temp.id('admin'), pg_temp.id('e1')), '42501');
-  perform pg_temp.ok(true, 'an educator account can''t be deleted this way');
+  -- educators can be deleted since 20261130090000 (supabase/tests/qa_nov29.sql)
   perform pg_temp.expect_error(format('select public.adm_account_delete_by_admin(%L, %L, null)', pg_temp.id('admin'), pg_temp.id('admin')), '42501');
   perform pg_temp.ok(true, 'an admin can''t delete themselves');
   perform pg_temp.expect_error(format('select public.adm_account_delete_by_admin(%L, %L, null)', pg_temp.id('admin'), gen_random_uuid()), 'P0002');

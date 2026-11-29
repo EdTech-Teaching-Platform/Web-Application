@@ -55,6 +55,34 @@ export function authErrorMessage(error, fallback = "Something went wrong. Please
   return message || fallback;
 }
 
+// QA 29 Nov: a deleted account gets a clear message on sign-in, forgot
+// password and sign-up. public_account_notice (20261130090000) only describes
+// emails whose every account is deleted; a failed check changes nothing.
+export async function accountNotice(email) {
+  try {
+    const { data, error } = await supabase.rpc("public_account_notice", { p_email: String(email || "").trim() });
+    return !error && data?.deleted ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function deletedAccountMessage(notice) {
+  const what = notice?.by_admin
+    ? "This account was deleted by the administrator, so it can no longer be used to sign in."
+    : "This account has been deleted, so it can no longer be used to sign in.";
+  return notice?.email_free
+    ? `${what} You can create a new account with this email.`
+    : `${what} Contact support if you need help.`;
+}
+
+function deletedError(notice) {
+  const err = new Error(deletedAccountMessage(notice));
+  err.code = "account_deleted";
+  err.emailFree = Boolean(notice?.email_free);
+  return err;
+}
+
 function fail(error, fallback) {
   const wrapped = new Error(authErrorMessage(error, fallback));
   wrapped.cause = error;
@@ -77,19 +105,30 @@ export async function register({ email, password, fullName, redirect, role, phon
       emailRedirectTo: callbackUrl(redirect),
     },
   });
-  if (error) fail(error, "We couldn't create your account. Please try again.");
-  // With email confirmation on, an existing address comes back as a user with
-  // no identities (Supabase hides whether the email exists).
-  if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+  const taken = (error && /already registered|already been registered|user_already_exists/i.test(String(error.message || error.code || "")))
+    // With email confirmation on, an existing address comes back as a user with
+    // no identities (Supabase hides whether the email exists).
+    || (!error && data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0);
+  if (taken) {
+    const notice = await accountNotice(email);   // QA 29 Nov: the address of a deleted account
+    if (notice) throw deletedError(notice);
     fail({ message: "User already registered" });
   }
+  if (error) fail(error, "We couldn't create your account. Please try again.");
   return { user: data?.user ?? null, session: data?.session ?? null, needsConfirmation: !data?.session };
 }
 
 /** Sign in with email + password. */
 export async function login({ email, password }) {
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  if (error) fail(error, "We couldn't sign you in. Please try again.");
+  if (error) {
+    // QA 29 Nov: say so when the account was deleted (wrong credentials or a ban otherwise)
+    if (error.status === 400 || /invalid login credentials|user is banned|user_banned/i.test(String(error.message || error.code || ""))) {
+      const notice = await accountNotice(email);
+      if (notice) throw deletedError(notice);
+    }
+    fail(error, "We couldn't sign you in. Please try again.");
+  }
   return data;
 }
 
@@ -145,6 +184,9 @@ export async function signInWithGoogle({ redirect } = {}) {
 
 /** Sends the recovery email. Supabase answers the same whether or not the email exists. */
 export async function requestPasswordReset({ email }) {
+  // QA 29 Nov: no reset link for a deleted account; say why instead
+  const notice = await accountNotice(email);
+  if (notice) throw deletedError(notice);
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
     redirectTo: `${origin()}${RESET_PASSWORD_PATH}`,
   });

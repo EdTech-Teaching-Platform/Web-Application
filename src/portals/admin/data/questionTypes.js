@@ -139,6 +139,7 @@ export function questionPayload(q) {
     // marking guide as answer_instructions (only the evaluator sees it)
     return {
       ...base, options: [], correctAnswer: "", correctAnswers: [],
+      explanation: "",   // QA 29 Nov: no answer explanation either (it read as a model answer)
       answerInstructions: String(q.answerInstructions ?? q.rubric ?? "").trim(),
     };
   }

@@ -170,8 +170,16 @@ export default function UserManagement() {
     if (!deleteTarget || deleteWord.trim().toUpperCase() !== "DELETE" || deleting) return;
     const student = deleteTarget;
     setDeleting(true);
-    studentsApi.deleteAccount(student.id).then(() => {
-      setToast({ tone: "success", message: `"${student.name}"'s account has been deleted.` });
+    const retry = () => studentsApi.deleteAccount(student.id).then((r) => (r?.authDeleted === false
+      ? setToast({ tone: "warning", message: r.authError, actionLabel: "Retry", onAction: retry })
+      : setToast({ tone: "success", message: `"${student.name}"'s sign-in has been removed.` }))).catch((error) => setToast(error));
+    studentsApi.deleteAccount(student.id).then((result) => {
+      // QA 29 Nov: the Auth delete can fail after the SQL block; say so, with Retry
+      if (result?.authDeleted === false) {
+        setToast({ tone: "warning", message: result.authError || "The account is blocked, but its sign-in couldn't be removed.", actionLabel: "Retry", onAction: retry });
+      } else {
+        setToast({ tone: "success", message: `"${student.name}"'s account has been deleted.` });
+      }
       setDeleteTarget(null); setDeleteWord("");
       if (detailsId === student.id) setDetailsStudent(null);
       studentsState.refetch();

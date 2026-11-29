@@ -31,6 +31,12 @@ export function validateAdminDeleteRequest(body: unknown): AdminDeleteRequest {
   return { userId, reason };
 }
 
+// An Auth admin error meaning the user is no longer there (deleted already).
+export function isAuthUserGone(error: { status?: number; code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return error.status === 404 || error.code === "user_not_found" || /user not found/i.test(String(error.message ?? ""));
+}
+
 // SQLSTATE from adm_account_delete_by_admin -> HTTP status.
 export function statusForCode(code: string | undefined): number {
   if (code === "42501") return 403;

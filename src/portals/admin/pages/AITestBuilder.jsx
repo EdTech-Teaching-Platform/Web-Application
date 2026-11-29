@@ -790,8 +790,8 @@ function QuestionEditor({ q, index, canMoveUp, canMoveDown, onChange, onOptionCh
 
       {isSubjective && (
         <div className="ul-ts-form-row">
-          <label>Answer Instructions / Rubric</label>
-          <textarea value={q.answerInstructions || q.rubric || ""} onChange={(e) => onChange({ answerInstructions: e.target.value, rubric: e.target.value })} placeholder="What should a full-marks answer include?" />
+          <label>Marking guide (optional)</label>
+          <textarea value={q.answerInstructions || q.rubric || ""} onChange={(e) => onChange({ answerInstructions: e.target.value, rubric: e.target.value })} placeholder="e.g. 2 marks for the definition, 2 for an example, 1 for the unit" />
         </div>
       )}
     </div>

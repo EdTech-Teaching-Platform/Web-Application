@@ -13,7 +13,7 @@ import Button from "../../components/ui/Button";
 import Input from "../../components/ui/Input";
 import ConfirmationCard from "../../components/ui/ConfirmationCard";
 import { isStrongPassword } from "../utils/validators";
-import { updatePassword, authErrorMessage } from "../services/authApi";
+import { updatePassword } from "../services/authApi";
 import { useAuth } from "../../hooks/useAuth";
 import { homePathForUser } from "../../utils/roles";
 import { readAuthUrlError } from "./AuthCallback";
@@ -84,10 +84,11 @@ export default function ResetPassword() {
       <AuthFrame>
         <ConfirmationCard
           state="failure"
-          heading="This link has expired"
+          heading="This link can't be used"
           message={
+            // QA 29 Nov: the link of a deleted (or blocked) account fails the same way; say so
             expiredMessage ||
-            (urlError ? authErrorMessage({ message: `${urlError.code ?? ""} ${urlError.description}` }) : "") ||
+            (urlError ? "This reset link has expired or was already used. Request a new one. A deleted account can't be reset; the new request will tell you if that's the case." : "") ||
             "Password reset links work once and expire after a while. Request a new one."
           }
           primaryAction={<Button as={Link} to="/forgot-password">Request a new link</Button>}

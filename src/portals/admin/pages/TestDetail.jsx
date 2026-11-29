@@ -26,7 +26,7 @@ import {
 } from "../data/testSeriesMock";
 import { testSeriesApi } from "../services/testSeriesApi";
 import {
-  QTYPE, SUBJECTIVE_BLOCKED_MESSAGE, TRUE_FALSE_OPTIONS, blankQuestionFields, isBlockedQuestionType, isChoiceType,
+  QTYPE, SUBJECTIVE_BLOCKED_MESSAGE, TRUE_FALSE_OPTIONS, blankQuestionFields, isBlockedQuestionType, isChoiceType, isWrittenType,
   questionPayload, questionTypeLabel, validateQuestionDraft,
 } from "../data/questionTypes";
 import QuestionTypePicker, { QuestionAnswerFields } from "../components/QuestionTypePicker";
@@ -412,10 +412,13 @@ export default function TestDetail({ seriesId: seriesIdProp, testId: testIdProp,
                       <input type="text" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="e.g. Mechanics" />
                     </div>
                   </div>
-                  <div className="ul-ts-form-row">
-                    <label>Explanation (shown after the attempt)</label>
-                    <textarea value={form.explanation} onChange={(e) => setForm({ ...form, explanation: e.target.value })} placeholder="Optional explanation for the correct answer" />
-                  </div>
+                  {/* QA 29 Nov: no answer explanation for written questions (it read as a model answer) */}
+                  {!isWrittenType(questionType) && (
+                    <div className="ul-ts-form-row">
+                      <label>Explanation (shown after the attempt)</label>
+                      <textarea value={form.explanation} onChange={(e) => setForm({ ...form, explanation: e.target.value })} placeholder="Optional explanation for the correct answer" />
+                    </div>
+                  )}
                 </div>
               )}
             </div>

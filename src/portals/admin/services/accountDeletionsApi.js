@@ -15,6 +15,11 @@ export const accountDeletionsApi = {
     p_id: id, p_decision: decision, p_note: note?.trim() || null,
   })),
   ban: (userId, reason) => invokeFunction("set-user-ban", { userId, ban: true, reason: reason || null }),
+  // QA 29 Nov: approving deletes the account for real (admin-delete-student):
+  // the sign-in is removed and the email freed, not only banned. Safe to run
+  // again on an approved request (it finishes a deletion that only banned).
+  // -> { authDeleted, authError? }
+  removeSignIn: (userId, reason) => invokeFunction("admin-delete-student", { userId, confirm: "DELETE", reason: reason || null }),
 };
 
 export default accountDeletionsApi;

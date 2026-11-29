@@ -99,9 +99,26 @@ is marked `STUB: needs payments model (F4)` (D1):
    - **`src/components/ui/icons copy.jsx`:** kept, because `icons.jsx`
      re-exports it. Merge the two before deleting it.
 
+## 2026-11-30: QA 29 Nov (deleted accounts, explanation on written questions)
+
+Finding: the tester's deleted account had only been banned in Supabase Auth, not soft-deleted. After a real soft delete, sign-in says "invalid credentials", no reset email is sent and the email can register again; the report showed the opposite. Either the Auth delete failed (the function then banned and still said "deleted") or the account went through Deletion Requests "Approve and block", which only banned.
+
+- **Migration `20261130090000_admin_qa_nov29_fixes.sql`** (needs 20261129090000; NOT applied).
+  - Rollback: `scripts/rollback_20261130090000_admin_qa_nov29_fixes.sql` (tested). Trial: `docs/trial_run_20261130090000.sql`.
+  - `adm_account_delete_by_admin` (replaced, ours): safe to run again on a deleted account (one record; audited `account.deletion_completed`); educators too (suspended).
+  - New `public_account_notice(text)` (anon + authenticated): `{deleted, by_admin, email_free}` only when every student / educator profile with that email is deleted; `{deleted: false}` otherwise (also for unknown emails). It reveals that an email belonged to a deleted account; accepted for the message.
+- **Edge Function `admin-delete-student`** (redeploy): a failed Auth delete now returns `authDeleted: false` and `authError` (it said "deleted" before); a user already gone from Auth counts as done.
+- **Frontend:**
+  - **Bug 1:** the Explanation field is hidden for written questions (wizard and test editor) and saving one clears it; the AI builder's rubric field is "Marking guide (optional)".
+  - **Bug 2:** sign-in of a deleted account: "This account was deleted by the administrator, ..." (or "has been deleted" for the user's own), plus whether the email can register again.
+  - **Bug 3:** forgot password on a deleted account shows that message and sends no email. The reset page's failure reads "This link can't be used".
+  - **Bug 4:** Deletion Requests "Approve" now removes the sign-in and frees the email (admin-delete-student), with "Remove sign-in" on approved requests to finish older approvals; sign-up with a deleted account's email explains instead of "already exists". The Users page shows the Auth error with Retry.
+- **Tests:** `tests/qa-nov29.test.jsx`, `supabase/tests/qa_nov29.sql` (new); updated qa-nov11, auth-flow, `supabase/tests/qa_nov28.sql`.
+- **Open (not code):** a reset email with no link is most likely Gmail hiding the repeated text of a second identical email in the same thread ("show trimmed content"); check Auth > Email Templates > Reset Password still contains `{{ .ConfirmationURL }}`. "Not received in one email ID": the default Supabase mailer is rate-limited and often lands in spam; set up custom SMTP.
+
 ## 2026-11-29: QA 28 Nov bug report + optional onboarding fields
 
-- **Migration `20261129090000_admin_qa_nov28_fixes.sql`** (needs 20261128090000; NOT applied).
+- **Migration `20261129090000_admin_qa_nov28_fixes.sql`** (needs 20261128090000; applied 29 Nov with admin-delete-student).
   - Rollback: `scripts/rollback_20261129090000_admin_qa_nov28_fixes.sql` (tested on PGlite). Trial: `docs/trial_run_20261129090000.sql`.
   - **New:**
     - `adm_educator_students(uuid)` (admin only): the students of an educator's series (own and assigned; enrolled or attempted), with series, progress, last activity, status and counts.

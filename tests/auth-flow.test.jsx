@@ -202,7 +202,7 @@ describe("ResetPassword page states", () => {
 
   it("shows the expired state when no recovery session exists", async () => {
     await renderReset({ auth: { user: null, loading: false } });
-    expect(screen.getByText("This link has expired")).toBeInTheDocument();
+    expect(screen.getByText("This link can't be used")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /request a new link/i })).toHaveAttribute("href", "/forgot-password");
   });
 
@@ -211,7 +211,7 @@ describe("ResetPassword page states", () => {
       auth: { user: { id: "u", role: "student" }, loading: false },
       url: "/reset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired",
     });
-    expect(screen.getByText("This link has expired")).toBeInTheDocument();
+    expect(screen.getByText("This link can't be used")).toBeInTheDocument();
   });
 
   it("validates the new password, then shows success", async () => {
@@ -247,7 +247,7 @@ describe("ResetPassword page states", () => {
     fireEvent.change(screen.getByLabelText(/^New Password/), { target: { value: "newpass123" } });
     fireEvent.change(screen.getByLabelText(/^Confirm New Password/), { target: { value: "newpass123" } });
     fireEvent.click(screen.getByRole("button", { name: /save new password/i }));
-    await waitFor(() => expect(screen.getByText("This link has expired")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("This link can't be used")).toBeInTheDocument());
   });
 });
 

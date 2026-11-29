@@ -255,27 +255,42 @@ describe("assignments (#22, #23, #24, #25)", () => {
 describe("delete account (#21)", () => {
   // The user-side dialog is a direct deletion since QA 18 Nov: tests/qa-nov18.test.jsx.
 
-  it("admin: approving blocks the account, then bans its sign-in; reject notifies", async () => {
+  it("admin: approving blocks the account, then removes its sign-in (QA 29 Nov: not only a ban); reject notifies", async () => {
     const { default: DeletionRequestsTab } = await import("../src/portals/admin/pages/DeletionRequestsTab");
     const row = { id: "r1", status: "pending", role: "student", userId: "stu-9", name: "Riya", email: "r@x.in", reason: "Moving", createdAt: "2026-11-11T05:00:00Z" };
-    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(async () => ({ ...row, status: "approved" })), ban: vi.fn(async () => ({})) };
+    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(async () => ({ ...row, status: "approved" })),
+                  ban: vi.fn(), removeSignIn: vi.fn(async () => ({ deleted: true, authDeleted: true })) };
     render(<DeletionRequestsTab api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve and block" }));
-    expect(await screen.findByText(/can no longer sign in/)).toBeInTheDocument();
+    expect(await screen.findByText(/can no longer sign in; the email can register again/)).toBeInTheDocument();
     expect(api.resolve).toHaveBeenCalledWith("r1", "approved", "");
-    expect(api.ban).toHaveBeenCalledWith("stu-9", "Account deletion approved");
+    expect(api.removeSignIn).toHaveBeenCalledWith("stu-9", "Account deletion approved");
+    expect(api.ban).not.toHaveBeenCalled();
   });
 
-  it("admin: a failed sign-in ban is a warning with Retry", async () => {
+  it("admin: a failed sign-in removal is a warning with Retry", async () => {
     const { default: DeletionRequestsTab } = await import("../src/portals/admin/pages/DeletionRequestsTab");
     const row = { id: "r2", status: "pending", role: "educator", userId: "edu-9", name: "Asha", email: "e@x.in", createdAt: "2026-11-11T05:00:00Z" };
-    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(async () => ({})), ban: vi.fn(async () => { throw new Error("Auth down"); }) };
+    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(async () => ({})),
+                  removeSignIn: vi.fn(async () => ({ deleted: true, authDeleted: false, authError: "Auth down" })) };
     render(<DeletionRequestsTab api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve and block" }));
-    expect(await screen.findByText(/sign-in ban failed: Auth down/)).toBeInTheDocument();
+    expect(await screen.findByText(/removing its sign-in failed: Auth down/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("admin: an approved request (older approvals only banned) has Remove sign-in", async () => {
+    const { default: DeletionRequestsTab } = await import("../src/portals/admin/pages/DeletionRequestsTab");
+    const row = { id: "r3", status: "approved", role: "student", userId: "stu-3", name: "Kabir", email: "k@x.in", createdAt: "2026-11-11T05:00:00Z", decidedAt: "2026-11-12T05:00:00Z" };
+    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(), removeSignIn: vi.fn(async () => ({ authDeleted: true })) };
+    render(<DeletionRequestsTab api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Remove sign-in" })); });
+    expect(api.removeSignIn).toHaveBeenCalledWith("stu-3", "Account deletion approved");
+    expect(await screen.findByText(/sign-in is removed; the email can register again/)).toBeInTheDocument();
+    expect(api.resolve).not.toHaveBeenCalled();
   });
 
   it("the admin Help Desk has a Deletion Requests tab", async () => {
