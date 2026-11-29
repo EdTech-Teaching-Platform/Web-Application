@@ -183,7 +183,7 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-(--lp-muted)">{eyebrow}</p>
           <h1 className="mt-2 break-words font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-(--lp-ink) sm:text-[2.25rem]">{series.title}</h1>
-          {summary && <p className="mt-2 line-clamp-2 max-w-2xl text-sm leading-relaxed text-(--lp-muted) sm:text-[15px]">{summary}</p>}
+          {summary && <p className="mt-2 max-w-2xl text-sm leading-relaxed text-(--lp-muted) sm:text-[15px]">{summary}</p>}
         </div>
         <div className="shrink-0">
           {enrolled ? (
