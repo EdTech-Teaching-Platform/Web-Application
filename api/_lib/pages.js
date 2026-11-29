@@ -127,6 +127,13 @@ const SSR_STYLE = `<style>.ul-ssr{max-width:960px;margin:0 auto;padding:24px 16p
   + `.ul-ssr-card h3{margin:0;font-size:1.05rem}.ul-ssr-meta{color:#5b6475;font-size:.9rem}.ul-ssr-nav{display:flex;flex-wrap:wrap;gap:16px;font-weight:600}`
   + `.ul-ssr-foot{margin-top:32px;font-size:.85rem;color:#5b6475}</style>`;
 
+// Visitors never see the plain server copy flash before the app: while the
+// shell's JavaScript loads they get the same spinner as every other page, and
+// the server copy stays in the HTML for crawlers and link previews. Without
+// JavaScript (noscript) the content is shown instead of the spinner.
+const SSR_HIDE_STYLE = `<style>.ul-boot + .ul-ssr{display:none}</style><noscript><style>#root > .ul-boot{display:none}.ul-boot + .ul-ssr{display:block}</style></noscript>`;
+const SSR_WAIT = `<div class="ul-boot" role="status" aria-label="Opening Universal Learning"><div class="ul-boot__mark" aria-hidden="true"></div><p class="ul-boot__name">${SITE_NAME}</p></div>`;
+
 const META_PATTERNS = [
   /<title>[\s\S]*?<\/title>/i,
   /<meta\s+name="description"[^>]*>/i,
@@ -139,6 +146,7 @@ export function injectPage(template, page, { defaultImage } = {}) {
   let html = template;
   for (const re of META_PATTERNS) html = html.replace(re, "");
   const image = page.image || defaultImage;
+  const hasScript = /<script[^>]+type="module"/i.test(html);
   const head = [
     `<title>${escapeHtml(page.title)}</title>`,
     `<meta name="description" content="${escapeHtml(page.description)}" />`,
@@ -155,12 +163,13 @@ export function injectPage(template, page, { defaultImage } = {}) {
     image ? `<meta name="twitter:image" content="${escapeHtml(image)}" />` : "",
     page.ld ? jsonLd(page.ld) : "",
     SSR_STYLE,
+    hasScript ? SSR_HIDE_STYLE : "",
   ].filter(Boolean).join("\n    ");
   html = html.replace("</head>", `    ${head}\n  </head>`);
   const start = html.indexOf(APP_START);
   const end = html.indexOf(APP_END);
   if (start >= 0 && end > start) {
-    html = `${html.slice(0, start + APP_START.length)}<div class="ul-ssr">${page.body}</div>${html.slice(end)}`;
+    html = `${html.slice(0, start + APP_START.length)}${hasScript ? SSR_WAIT : ""}<div class="ul-ssr">${page.body}</div>${html.slice(end)}`;
   }
   return html;
 }
