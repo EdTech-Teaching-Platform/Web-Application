@@ -3705,6 +3705,12 @@ backslash.
 - **Bug:** a student deleted by an admin signs up again with the same email and still sees "deleted by the administrator". The Auth soft delete had already freed the email (checked in Auth: deleted users carry scrambled emails), so the cause was `public_account_notice`, which only read `profiles`: the old profile keeps the real email and the new sign-up has no profile row with it yet (or can't sign in before confirming the email).
 - **Migration `20261130100000_admin_qa_nov30_fixes.sql`** (needs 20261130090000; NOT applied): `public_account_notice` (ours) answers `deleted: false` when a live Auth user that is not itself a deleted account holds the email. No table, RLS or lead-table change. Rollback: `scripts/rollback_20261130100000_admin_qa_nov30_fixes.sql`.
 - **Open:** apply with "approved:", then retest: delete a test student, register again with the same email, confirm, sign in.
+- **Edited in place 2026-12-06** (`supabase migration list --remote` showed it NOT applied, so no new migration was needed; the teammate gave full authority over it). Header note and inline `2026-12-06` comments in the file.
+  - **Root cause:** the last statement of `public_account_notice` returned `'email_free', true` unconditionally, on the assumption that the early "live sign-in" check had ruled out any Auth user holding the email. That check deliberately skips Auth users with an approved deletion, so an admin-deleted account whose Auth user was only banned (still holding the address; Approve before 29 Nov, or a failed soft delete that fell back to a ban) was reported free. Sign-in, forgot password and sign-up then said "You can create a new account with this email" while Auth still refused it. `supabase/tests/qa_nov29.sql` failed on exactly this ("admin-deleted, sign-in still holding the email ... not free").
+  - **Rule (one place, used by every path):** an email is free only when no `auth.users` row holds the address at all (Auth user removed, or its email scrambled by the soft delete / `deleted+<id>@deleted.invalid`). A soft-deleted Auth user that kept the address is not free either (stricter than 20261130090000, which ignored `deleted_at` rows). Only the final `return` changed; the "registered again" branch and everything else are unchanged.
+  - **Client:** sign-up (`register`, `src/auth/services/authApi.js`): when Auth refuses the address the message never says "create a new account", whatever the notice says. Sign-in and forgot password use the notice as is. Help Desk > Deletion Requests (`DeletionRequestsTab.jsx`): Approve, Remove sign-in and Retry no longer assume the email is free. After the sign-in removal they check it with `accountDeletionsApi.emailFree` (`public_account_notice`). Checked free: "the email can register again". Still taken: a warning naming the email. Unknown: no claim. No Edge Function change, so nothing to deploy for this.
+  - **Tests:** `supabase/tests/qa_nov29.sql` passes again; new `supabase/tests/qa_nov30.sql` covers: banned only, soft-deleted but keeping the address, scrambled, registered again with no profile yet, self-deleted. It fails on the old body. Vitest: 3 new cases in `tests/qa-nov11.test.jsx` / `tests/qa-nov29.test.jsx`. Full chain on PGlite (71 migrations): every SQL test passes except `supabase/tests/admin_rpcs.sql`, which is stale since the port commit (it expects enum-typed `create_discount(..., discount_offer_type, ..., discount_scope, ...)`; the stubs have used `text` since 20261025120200) and fails the same way without the payment migrations.
+  - **Rollback** (`scripts/rollback_20261130100000_admin_qa_nov30_fixes.sql`) unchanged: it restores the 20261130090000 body verbatim, which is still the previous version. **Trial:** included at the top of `docs/trial_run_20261206_payments.sql`.
 
 - **Series detail header (30 Nov):** the description under the title was cut after 2 lines (`line-clamp-2`); it now shows two lines with a "See more" / "See less" toggle (`SeriesSummary` in `src/portals/student/pages/SeriesDetail.jsx`). The series cards in the lists keep their short preview.
 
@@ -3772,8 +3778,9 @@ committed.** Full contract: `docs/PAYMENTS_CORE_CONTRACT.md`.
   stubs from 20261025120200, `get_dashboard_revenue` from 20261025100600, `get_admin_nav` from 20261114090000,
   `adm_report_*` from 20261025120300, `student_enroll` / `student_get_series` from 20261026100200; drops the new
   objects and the untouched `pay_*` rows). Tested on PGlite: rollback, then the four migrations re-apply.
-- Trial: `docs/trial_run_20261206_payments.sql` (`begin;` + the four migrations + `rollback;`; last line checked;
-  passes on PGlite against the state up to 20261130100000).
+- Trial: `docs/trial_run_20261206_payments.sql` (`begin;` + 20261130100000 + the four migrations + `rollback;`;
+  regenerated 2026-12-06; last line checked; passes on PGlite against the state up to 20261130090000, which is
+  the remote state).
 - Cron: `scripts/admin_payments_cron.sql` (`adm_expire_stale_payments`, `*/5 * * * *`; safe to run twice).
 - Tests: `supabase/tests/payments_core.sql` (PGlite), `tests/payments-core.test.jsx` (17 vitest).
 - Verify: `scripts/admin_verify_push.sql` and `_editor.sql` regenerated (they were stale at 37 tables / 352
@@ -3815,9 +3822,8 @@ reports; unknown payment methods are stored as `other`.
 **Open**
 - Apply with "approved:" (`supabase db push --remote --yes`), then run `scripts/admin_payments_cron.sql` and
   `scripts/admin_verify_push_editor.sql` in the SQL editor.
-- `20261130100000` (teammate, not applied) goes out with the same push. `supabase/tests/qa_nov29.sql` fails
-  with it ("admin-deleted, sign-in still holding the email … not free"): it now answers `email_free: true` for a
-  deleted account whose Auth user was only banned and still holds the email. Predates this work; not changed.
+- `20261130100000` (teammate, not applied) goes out first in the same push. Its `email_free` bug (qa_nov29.sql
+  failed) was fixed in place on 2026-12-06; see "QA 30 Nov" above. The payment migrations don't depend on it.
 - `process-refund` and `payment-webhook` Edge placeholders must be rewritten for the chosen gateway (see
   `docs/EDGE_FUNCTIONS.md`); nothing calls them now.
 - Student checkout UI, order history and refund request screens are not built (the RPCs exist).

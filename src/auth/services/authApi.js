@@ -111,7 +111,9 @@ export async function register({ email, password, fullName, redirect, role, phon
     || (!error && data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0);
   if (taken) {
     const notice = await accountNotice(email);   // QA 29 Nov: the address of a deleted account
-    if (notice) throw deletedError(notice);
+    // 2026-12-06: Auth just refused this address, so it is not free whatever the
+    // notice says; never answer "You can create a new account with this email" here.
+    if (notice) throw deletedError({ ...notice, email_free: false });
     fail({ message: "User already registered" });
   }
   if (error) fail(error, "We couldn't create your account. Please try again.");

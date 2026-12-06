@@ -20,6 +20,18 @@ export const accountDeletionsApi = {
   // again on an approved request (it finishes a deletion that only banned).
   // -> { authDeleted, authError? }
   removeSignIn: (userId, reason) => invokeFunction("admin-delete-student", { userId, confirm: "DELETE", reason: reason || null }),
+  // 2026-12-06: whether the address can register again, checked rather than
+  // assumed: true only when no Auth user holds it any more (public_account_notice,
+  // 20261130100000). false = still taken; null = couldn't tell.
+  emailFree: async (email) => {
+    if (!email) return null;
+    try {
+      const notice = await callRpc("public_account_notice", { p_email: String(email).trim() });
+      return Boolean(notice?.deleted && notice?.email_free);
+    } catch {
+      return null;
+    }
+  },
 };
 
 export default accountDeletionsApi;

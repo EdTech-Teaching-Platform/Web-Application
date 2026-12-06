@@ -89,6 +89,14 @@ describe("Bug 4: sign-up", () => {
     rpc.mockResolvedValue(notice({ email_free: false }));
     await expect(register({ email: "riya@x.in", password: "pw123456", fullName: "Riya" })).rejects.toThrow(/deleted by the administrator.*Contact support/);
   });
+  it("2026-12-06: Auth refused the address, so it never says 'You can create a new account' (even if the notice says free)", async () => {
+    auth.signUp.mockResolvedValue({ data: { user: { identities: [] }, session: null }, error: null });
+    rpc.mockResolvedValue(notice({ email_free: true }));
+    const err = await register({ email: "riya@x.in", password: "pw123456", fullName: "Riya" }).catch((e) => e);
+    expect(err).toMatchObject({ code: "account_deleted", emailFree: false });
+    expect(err.message).toMatch(/deleted by the administrator.*Contact support/);
+    expect(err.message).not.toMatch(/create a new account/);
+  });
   it("a live account still says 'already exists'", async () => {
     auth.signUp.mockResolvedValue({ data: { user: { identities: [] }, session: null }, error: null });
     await expect(register({ email: "a@x.in", password: "pw123456", fullName: "A" })).rejects.toThrow("An account with this email already exists. Log in instead.");

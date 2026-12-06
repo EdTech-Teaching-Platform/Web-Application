@@ -259,7 +259,7 @@ describe("delete account (#21)", () => {
     const { default: DeletionRequestsTab } = await import("../src/portals/admin/pages/DeletionRequestsTab");
     const row = { id: "r1", status: "pending", role: "student", userId: "stu-9", name: "Riya", email: "r@x.in", reason: "Moving", createdAt: "2026-11-11T05:00:00Z" };
     const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(async () => ({ ...row, status: "approved" })),
-                  ban: vi.fn(), removeSignIn: vi.fn(async () => ({ deleted: true, authDeleted: true })) };
+                  ban: vi.fn(), removeSignIn: vi.fn(async () => ({ deleted: true, authDeleted: true })), emailFree: vi.fn(async () => true) };
     render(<DeletionRequestsTab api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve and block" }));
@@ -267,6 +267,30 @@ describe("delete account (#21)", () => {
     expect(api.resolve).toHaveBeenCalledWith("r1", "approved", "");
     expect(api.removeSignIn).toHaveBeenCalledWith("stu-9", "Account deletion approved");
     expect(api.ban).not.toHaveBeenCalled();
+    expect(api.emailFree).toHaveBeenCalledWith("r@x.in");
+  });
+
+  it("2026-12-06: approving says the email can register again only when it is checked free", async () => {
+    const { default: DeletionRequestsTab } = await import("../src/portals/admin/pages/DeletionRequestsTab");
+    const row = { id: "r4", status: "pending", role: "student", userId: "stu-4", name: "Meera", email: "m@x.in", createdAt: "2026-11-11T05:00:00Z" };
+    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(async () => ({ ...row, status: "approved" })),
+                  removeSignIn: vi.fn(async () => ({ deleted: true, authDeleted: true })), emailFree: vi.fn(async () => false) };
+    render(<DeletionRequestsTab api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve and block" }));
+    expect(await screen.findByText(/m@x.in is still held by a sign-in, so it can't register again yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/the email can register again/)).toBeNull();
+  });
+
+  it("2026-12-06: Remove sign-in makes no email claim when the check fails", async () => {
+    const { default: DeletionRequestsTab } = await import("../src/portals/admin/pages/DeletionRequestsTab");
+    const row = { id: "r5", status: "approved", role: "student", userId: "stu-5", name: "Dev", email: "d@x.in", createdAt: "2026-11-11T05:00:00Z", decidedAt: "2026-11-12T05:00:00Z" };
+    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(), removeSignIn: vi.fn(async () => ({ authDeleted: true })), emailFree: vi.fn(async () => null) };
+    render(<DeletionRequestsTab api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "View" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Remove sign-in" })); });
+    expect(await screen.findByText("Dev's sign-in is removed.")).toBeInTheDocument();
+    expect(screen.queryByText(/register again/)).toBeNull();
   });
 
   it("admin: a failed sign-in removal is a warning with Retry", async () => {
@@ -284,7 +308,7 @@ describe("delete account (#21)", () => {
   it("admin: an approved request (older approvals only banned) has Remove sign-in", async () => {
     const { default: DeletionRequestsTab } = await import("../src/portals/admin/pages/DeletionRequestsTab");
     const row = { id: "r3", status: "approved", role: "student", userId: "stu-3", name: "Kabir", email: "k@x.in", createdAt: "2026-11-11T05:00:00Z", decidedAt: "2026-11-12T05:00:00Z" };
-    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(), removeSignIn: vi.fn(async () => ({ authDeleted: true })) };
+    const api = { list: vi.fn(async () => ({ rows: [row], total: 1 })), resolve: vi.fn(), removeSignIn: vi.fn(async () => ({ authDeleted: true })), emailFree: vi.fn(async () => true) };
     render(<DeletionRequestsTab api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "View" }));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Remove sign-in" })); });

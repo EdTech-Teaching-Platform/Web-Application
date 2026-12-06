@@ -14,6 +14,13 @@ import PageToast from "../../../components/feedback/Toast";
 const PAGE_SIZE = 8;
 const STATUSES = ["pending", "approved", "rejected", "cancelled", "all"];
 const label = (value) => String(value || "").replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+// The toast after a sign-in removal says the email can register again only when
+// that was checked (free === true); still taken is a warning; unknown says nothing.
+const removedToast = (row, free, lead) => (free === true
+  ? { tone: "success", message: `${lead}; the email can register again.` }
+  : free === false
+    ? { tone: "warning", message: `${lead}, but ${row.email || "the email"} is still held by a sign-in, so it can't register again yet. Run Remove sign-in again, or check the user in Supabase Auth.` }
+    : { tone: "success", message: `${lead}.` });
 const when = (d, withTime) => (d ? (withTime ? new Date(d).toLocaleString() : new Date(d).toLocaleDateString()) : "—");
 
 export default function DeletionRequestsTab({ api = accountDeletionsApi }) {
@@ -28,28 +35,33 @@ export default function DeletionRequestsTab({ api = accountDeletionsApi }) {
   const list = useRpc(listRequest);
   useEffect(() => { setPage(1); }, [search, status]);
 
+  // 2026-12-06: after the sign-in is removed, whether the email can register
+  // again is checked (api.emailFree), never assumed: a sign-in that was only
+  // banned still holds the address. -> { free: true | false | null } or null on failure
   const removeSignIn = (row) => Promise.resolve()
     .then(() => api.removeSignIn(row.userId, "Account deletion approved"))
-    .then((r) => {
+    .then(async (r) => {
       if (r?.authDeleted === false) throw new Error(r.authError || "its sign-in couldn't be removed");
-      return true;
+      const free = api.emailFree ? await api.emailFree(row.email).catch(() => null) : null;
+      return { free };
     })
     .catch((e) => {
       setToast({
         tone: "warning",
         message: `${row.name || "The account"} is blocked in the app, but removing its sign-in failed: ${e?.message || "unknown error"}`,
         actionLabel: "Retry",
-        onAction: () => removeSignIn(row).then((ok) => ok && setToast({ tone: "success", message: "Sign-in removed; the email can register again." })),
+        onAction: () => removeSignIn(row).then((done) => done && setToast(removedToast(row, done.free, "Sign-in removed"))),
       });
-      return false;
+      return null;
     });
 
   const finish = async () => {
     if (busy || !selected) return;
     setBusy(true);
     const row = selected;
-    if (await removeSignIn(row)) {
-      setToast({ tone: "success", message: `${row.name || "The account"}'s sign-in is removed; the email can register again.` });
+    const done = await removeSignIn(row);
+    if (done) {
+      setToast(removedToast(row, done.free, `${row.name || "The account"}'s sign-in is removed`));
       setSelected(null);
     }
     setBusy(false);
@@ -64,7 +76,8 @@ export default function DeletionRequestsTab({ api = accountDeletionsApi }) {
       setSelected(null);
       list.refetch().catch(() => {});
       if (decision === "approved") {
-        if (await removeSignIn(row)) setToast({ tone: "success", message: `Approved. ${row.name || "The account"} is deleted and can no longer sign in; the email can register again.` });
+        const done = await removeSignIn(row);
+        if (done) setToast(removedToast(row, done.free, `Approved. ${row.name || "The account"} is deleted and can no longer sign in`));
       } else {
         setToast({ tone: "success", message: "Request rejected. The user has been notified." });
       }
