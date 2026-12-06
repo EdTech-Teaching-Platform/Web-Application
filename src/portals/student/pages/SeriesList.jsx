@@ -13,7 +13,7 @@ import { Rise } from "../components/StudentKit";
 import { EmptyPanel, ErrorState, LoadingState } from "../components/PageState";
 import { useStudentData } from "../hooks/useStudentData";
 import { peekPublicList, studentSeriesApi } from "../services/studentSeriesApi";
-import { isNotAvailable } from "../services/studentRpc";
+import { isNotAvailable, isPaymentRequired } from "../services/studentRpc";
 import { formatMinutes, priceLabel } from "../utils/format";
 import LoginPrompt from "../../../public/components/LoginPrompt";
 import { matchesSearch } from "../../../utils/searchMatch";
@@ -221,7 +221,7 @@ export default function SeriesList({ publicMode = false }) {
       await studentSeriesApi.enroll(series.id);
       setData({ ...data, items: data.items.map((s) => (s.id === series.id ? { ...s, is_enrolled: true } : s)) });
     } catch (err) {
-      setNotice(isNotAvailable(err) ? "Paid test series can't be bought yet. Free series are open now." : err.message);
+      setNotice(isPaymentRequired(err) || isNotAvailable(err) ? "Paid test series can't be bought yet. Free series are open now." : err.message);
     } finally {
       setBusyId(null);
     }

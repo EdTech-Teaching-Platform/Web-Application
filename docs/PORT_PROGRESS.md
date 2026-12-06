@@ -46,6 +46,8 @@ review history. Where they say "awaiting review" or "nothing applied", the
 
 ### What is stubbed: money (F4)
 
+> **2026-12-06:** replaced by the gateway-agnostic payments core (migrations `20261206090000`-`090300`, NOT applied yet). See "Payments core" at the end of this file and `docs/PAYMENTS_CORE_CONTRACT.md`.
+
 The lead's database has no orders, payments, refunds or payouts. Every money RPC
 is marked `STUB: needs payments model (F4)` (D1):
 - **Discounts, transactions, refunds:** reads return zeros or empty lists;
@@ -3736,3 +3738,86 @@ backslash.
 - **Founders (30 Nov):** compacted to fit one screen: square portraits on lg, tighter spacing, header merged (name; role · subtitle; focus tag beside LinkedIn), smaller padding/bio/chips.
 - **Founders (30 Nov):** declutter pass: removed focus chip from panel header, stats as open hairline strip, medium-weight highlights, lighter expertise tags without divider.
 - **Founders (30 Nov):** 4th founder renamed Muhammad Ahmad, 5th renamed Rehan (placeholder bios/photos unchanged).
+
+## Payments core, gateway-agnostic (2026-12-06)
+
+Replaces every commerce stub (D1, F4) with a real model. Nothing calls a payment gateway, reads a key or
+depends on one; the gateway, keys and client rules are not decided. **Nothing is applied, deployed or
+committed.** Full contract: `docs/PAYMENTS_CORE_CONTRACT.md`.
+
+**Files**
+- Migrations (new, apply in order, after `20261130100000`):
+  - `20261206090000_admin_payments_tables.sql`: preflight; sequences `adm_payment_code_seq` (ORD-),
+    `adm_discount_code_seq` (DSC-), `adm_refund_code_seq` (RFD-), `adm_payout_code_seq` (PO-); tables
+    `discounts`, `discount_series`, `discount_events`, `payments`, `payment_events`, `discount_redemptions`,
+    `refund_requests`, `payouts` (RLS on, no policies, nothing granted to anon / authenticated, money in
+    integer paise, every FK indexed, user / series FKs `ON DELETE SET NULL` with snapshot columns); the 7
+    `pay_*` platform_settings rows (`on conflict do nothing`).
+  - `20261206090100_admin_payments_internal.sql`: helpers `adm_pay_setting`, `adm_paise_inr`, `adm_pay_amounts`,
+    `adm_pay_coupon_check`, `adm_pay_quote`, `adm_pay_refund_block`, `adm_pay_order_json`, `adm_pay_notify`,
+    `adm_pay_audit`; internal API (service_role + postgres only) `adm_create_pending_payment`,
+    `adm_attach_gateway_order`, `adm_complete_payment` (idempotent), `adm_fail_payment`,
+    `adm_expire_stale_payments`, `adm_record_webhook_event`, `adm_record_refund_result`; the stubs
+    `mark_payment_paid` / `mark_payment_refunded` replaced by service-role-only wrappers (they were granted to
+    authenticated).
+  - `20261206090200_admin_payments_student.sql`: `student_validate_coupon`, `student_my_orders`,
+    `student_get_order`, `student_request_refund` (authenticated only, user = auth.uid()); `student_enroll` and
+    `student_get_series` replaced verbatim plus marked edits (paid series → `UL402` "Please buy this series.";
+    `has_access` and `price`).
+  - `20261206090300_admin_payments_admin.sql`: every commerce stub (discounts, transactions, refunds, financial,
+    regional), `get_dashboard_revenue`, `get_admin_nav` (refunds badge) and the four `adm_report_*` builders
+    (revenue columns), same names, parameters and keys (extra keys only; listed in the contract). Helpers
+    `adm_pay_ist_start`, `adm_discount_display_status`, `adm_discount_json`, `adm_pay_regional_revenue`.
+- Rollback: `scripts/rollback_20261206_admin_payments.sql` (generated; restores the previous bodies verbatim:
+  stubs from 20261025120200, `get_dashboard_revenue` from 20261025100600, `get_admin_nav` from 20261114090000,
+  `adm_report_*` from 20261025120300, `student_enroll` / `student_get_series` from 20261026100200; drops the new
+  objects and the untouched `pay_*` rows). Tested on PGlite: rollback, then the four migrations re-apply.
+- Trial: `docs/trial_run_20261206_payments.sql` (`begin;` + the four migrations + `rollback;`; last line checked;
+  passes on PGlite against the state up to 20261130100000).
+- Cron: `scripts/admin_payments_cron.sql` (`adm_expire_stale_payments`, `*/5 * * * *`; safe to run twice).
+- Tests: `supabase/tests/payments_core.sql` (PGlite), `tests/payments-core.test.jsx` (17 vitest).
+- Verify: `scripts/admin_verify_push.sql` and `_editor.sql` regenerated (they were stale at 37 tables / 352
+  names): now 53 tables, 10 sequences, 427 function names; check 5 allows `public_account_notice` (anon since
+  20261130090000); check 6 allows `adm_answer_upload_access` and `adm_educator_students` (granted on purpose);
+  check 7 adds `mark_payment_paid` / `mark_payment_refunded`; check 10 expects 6 cron jobs; check 11b expects
+  the 9 settings rows. Editor version: all PASS on PGlite.
+- Frontend: discount pages on the RPCs (`DiscountOverview`, `DiscountHistory`, `DiscountAnalytics`,
+  `ManageDiscounts` with activate / deactivate / archive / restore, `CreateDiscount` prefilled on edit with every
+  field, new `discountForm.js`), `data/discountsMock.js` deleted, `PaymentOversight` (approve / reject refunds,
+  decided refunds, awaiting-gateway count), `TransactionHistory` (status, method, refunds, logged export),
+  `FinancialAnalytics` (GST, fees, earnings, payouts, success rate); services: `markPaid` / `markRefunded` and
+  `refundsApi.process` removed, `log_export` calls added. Toasts on every action, loading / empty / error
+  states. Student: `isPaymentRequired` (UL402); the "can't be bought yet" notice stays (no checkout yet).
+- Docs: this entry, `docs/PAYMENTS_CORE_CONTRACT.md`, `docs/STUDENT_RPC_CONTRACT.md` (UL402, UL412),
+  `docs/EDGE_FUNCTIONS.md` (placeholders).
+
+**Error codes:** `UL400` coupon, `UL402` payment required, `UL412` refund policy, `UL409` state conflict,
+`UL422` amount mismatch, plus `P0002`, `22023`, `42501`. `UL403` was NOT reused: it already means "account
+blocked" (20261102090000) and the clients sign a student out on it.
+
+**Archive defects fixed** (ADMIN_ON_EXISTING_DB.md appendix): no `series_enrollments.user_id / created_at`
+(access is `admin_series_enrollments`); `get_admin_nav` keeps `status = 'new'` callbacks and moderation
+reports; unknown payment methods are stored as `other`.
+
+**Assumptions (to confirm with the client)**
+- GST 18 %, prices GST-inclusive; platform fee 0 % (so an educator gets 100 % of the net of GST; with no
+  educator the platform keeps the net). Refund window 7 days; no refund after any test attempt since payment;
+  pending orders expire after 30 minutes.
+- Educator on a payment = the series creator if an educator, else the series' only educator, else none.
+- Region = `user_geo.state_code`, else the institution's, at checkout.
+- A capture after our expiry or a failure is accepted (the money is real); a second capture of the same order
+  is refused (`UL409 duplicate_capture`) for a manual refund.
+- `approve_refund` changes no money or access; a full refund revokes access only when the gateway confirms it
+  (`adm_record_refund_result`); a partial refund keeps access.
+- Dashboard / financial revenue is gross (charged, GST included); refunds are counted when processed.
+- Payouts are a record only (no RPC, no automation).
+
+**Open**
+- Apply with "approved:" (`supabase db push --remote --yes`), then run `scripts/admin_payments_cron.sql` and
+  `scripts/admin_verify_push_editor.sql` in the SQL editor.
+- `20261130100000` (teammate, not applied) goes out with the same push. `supabase/tests/qa_nov29.sql` fails
+  with it ("admin-deleted, sign-in still holding the email … not free"): it now answers `email_free: true` for a
+  deleted account whose Auth user was only banned and still holds the email. Predates this work; not changed.
+- `process-refund` and `payment-webhook` Edge placeholders must be rewritten for the chosen gateway (see
+  `docs/EDGE_FUNCTIONS.md`); nothing calls them now.
+- Student checkout UI, order history and refund request screens are not built (the RPCs exist).

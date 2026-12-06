@@ -2,13 +2,31 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../../hooks/useAuth";
 import { IconMore, IconClose } from "../../components/icons";
-import { STATUS_LABEL, STATUS_BADGE, can } from "../../data/discountsMock";
 import "../AdminDashboard.css";
 import "../EducatorVerification.css";
 import "../RegionalHeads.css";
 import "./Discounts.css";
 import PageToast from "../../../../components/feedback/Toast";
 import RowActionsMenu from "../../../../components/common/RowActionsMenu";
+
+/* ---- discount statuses (display_status from adm_discount_json, 20261206090300) ---- */
+export const STATUS_LABEL = { active: "Active", scheduled: "Scheduled", expired: "Expired", inactive: "Inactive", archived: "Archived" };
+export const STATUS_BADGE = { active: "is-approved", scheduled: "is-verified", expired: "is-rejected", inactive: "is-account-inactive", archived: "is-account-inactive" };
+// role -> allowed actions (the Admin portal has no per-module matrix for discounts yet)
+const ROLE_PERMS = {
+  "super-admin": ["view", "create", "edit", "approve", "delete"],
+  admin: ["view", "create", "edit", "approve", "delete"],
+  "head-teacher": ["view"],
+};
+export const can = (role, action) => (ROLE_PERMS[role || "admin"] || []).includes(action);
+export const inr = (n) => `₹${Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+// Last N IST-ish calendar days as YYYY-MM-DD (local date), ending today.
+export function dayRange(days, endOffset = 0) {
+  const iso = (d) => { const p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+  const end = new Date(); end.setDate(end.getDate() - endOffset);
+  const start = new Date(end); start.setDate(start.getDate() - (days - 1));
+  return { from: iso(start), to: iso(end) };
+}
 
 /* ---- in-page navigation: all discount sections live on ONE page ---- */
 export const DISCOUNT_TABS = [
@@ -54,7 +72,7 @@ export function useActor() {
 }
 
 export function StatusBadge({ status }) {
-  return <span className={`ul-status-badge ${STATUS_BADGE[status]}`}>{STATUS_LABEL[status]}</span>;
+  return <span className={`ul-status-badge ${STATUS_BADGE[status] || "is-account-inactive"}`}>{STATUS_LABEL[status] || status || "—"}</span>;
 }
 
 export function useToast() {
@@ -236,16 +254,3 @@ export function BarList({ rows, format = (v) => v, empty = "No data yet." }) {
     </ul>
   );
 }
-
-export function campaignMetrics(c, st) {
-  const reds = st.redemptions.filter((r) => r.applied.some((a) => a.campaignId === c.id));
-  const assigned = st.assignments.filter((a) => a.campaignId === c.id);
-  const unique = st.coupons.filter((x) => x.campaignId === c.id);
-  const issued = c.codeMode === "unique" ? Math.max(unique.length, assigned.length) : assigned.length;
-  const discount = reds.reduce((a, r) => a + r.applied.filter((x) => x.campaignId === c.id).reduce((s, x) => s + x.discount, 0), 0);
-  const revenue = reds.reduce((a, r) => a + r.final / r.applied.length, 0);
-  const redeemed = reds.length;
-  const rate = issued > 0 ? Math.round((redeemed / issued) * 100) : c.totalLimit ? Math.round((redeemed / c.totalLimit) * 100) : null;
-  return { reds, assigned, issued, redeemed, discount, revenue, rate, remaining: c.totalLimit == null ? null : Math.max(0, c.totalLimit - redeemed) };
-}
-
