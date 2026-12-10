@@ -51,7 +51,8 @@ human-readable sentence you can show the user).
 | `P0002` | Not found, or not yours (same error on purpose) | "Test series not found.", "Test not found.", "Attempt not found.", "No detailed report is available for this attempt." |
 | `P0001` | A rule blocks the action | "You have used all 2 attempts for this test.", "Time is up for this attempt.", "This attempt has already been submitted.", "This attempt has not been submitted yet.", "This test opens at …", "This test has closed.", "This test has no questions yet.", "Your profile is not set up yet…" |
 | `22023` | Bad input | "Question is not part of this test.", "Unknown option for this question.", "Unknown proctor event: …" |
-| `0A000` | Not available yet | "Paid test series cannot be bought yet." (STUB: needs payments model, F4) |
+| `UL402` | Payment required (20261206090200) | "Please buy this series." (hint `payment_required`; `student_enroll` on a paid series). Was `0A000` before the payments core. Detect with `isPaymentRequired(error)`. |
+| `UL412` | Refund policy (20261206090200) | "The refund window of 7 days has passed.", "A refund isn't possible after you have started a test in this series." (hints `window_passed`, `attempted`). Not `UL403`, which means a blocked account. |
 
 ### `student_get_account_status()` → `{blocked, status, reason_public}`
 
@@ -149,7 +150,10 @@ dropdown.
   enrolling, when the series sets `access_days`.
 - **Expired enrolment:** renewed.
 - **Revoked enrolment:** refused with `42501`.
-- **Paid series:** `0A000` (STUB: needs payments model, F4).
+- **Paid series:** `UL402` "Please buy this series." (hint `payment_required`, 20261206090200). Paid access is granted only by
+  `adm_complete_payment` (docs/PAYMENTS_CORE_CONTRACT.md). The payment RPCs (`student_validate_coupon`,
+  `student_my_orders`, `student_get_order`, `student_request_refund`) and the `has_access` / `price` keys of
+  `student_get_series` are documented there.
 
 ```json
 { "series_id": "uuid", "enrolled": true, "already_enrolled": false, "enrolled_at": "…", "expires_at": "…|null" }

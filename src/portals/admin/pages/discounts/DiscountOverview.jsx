@@ -1,12 +1,12 @@
-// Discount Management — Overview ("Discount Analytics"). Every figure is
-// computed from the live campaign / redemption records in data/discountsMock.js.
-import { useEffect, useMemo, useState } from "react";
-import { useDiscountState, refreshExpiry, inr } from "../../data/discountsMock";
-import { LineChart } from "./DiscountsShared";
+// Discount Management — Overview ("Performance summary"). Every figure comes
+// from get_discount_analytics (20261206090300): redeemed coupon uses of paid
+// orders in the chosen window, and the window before it for the deltas.
+import { useCallback, useMemo, useState } from "react";
+import { useRpc } from "../../hooks/useRpc";
+import { discountsApi } from "../../services/discountsApi";
+import { LineChart, dayRange, inr } from "./DiscountsShared";
 import { IconPercent, IconWallet, IconUsers, IconChart, IconStar } from "../../components/icons";
 
-const DAY = 86400000;
-const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
 const RANGES = [{ v: 7, l: "Last 7 days" }, { v: 14, l: "Last 14 days" }, { v: 30, l: "Last 30 days" }];
 
 function Spark({ values, tone = "red" }) {
@@ -38,72 +38,88 @@ function Kpi({ icon, tone, label, value, delta, spark, range }) {
   );
 }
 
+const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
+const num = (v) => Number(v || 0);
+
 export default function DiscountOverview() {
-  const st = useDiscountState();
   const [range, setRange] = useState(14);
-  useEffect(() => { refreshExpiry(); }, []);
+  const cur = dayRange(range);
+  const prev = dayRange(range, range);
+  // Stable request (date strings): one call for the window, one for the window before it.
+  const result = useRpc(useCallback(
+    () => Promise.all([discountsApi.analytics(cur.from, cur.to), discountsApi.analytics(prev.from, prev.to)]),
+    [cur.from, cur.to, prev.from, prev.to]));
 
   const m = useMemo(() => {
-    const now = Date.now();
-    const inWin = (r, from, to) => { const t = new Date(r.at).getTime(); return t > from && t <= to; };
-    const cur = st.redemptions.filter((r) => inWin(r, now - range * DAY, now + DAY));
-    const prev = st.redemptions.filter((r) => inWin(r, now - 2 * range * DAY, now - range * DAY));
-    const sum = (list, f) => list.reduce((a, r) => a + f(r), 0);
-    const coupons = (r) => r.applied.length;
-    const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
-
-    const days = Array.from({ length: range }, (_, i) => dayKey(now - (range - 1 - i) * DAY));
-    const series = (f) => days.map((k) => sum(cur.filter((r) => dayKey(r.at) === k), f));
-    const redeemedSeries = series(coupons);
-    const trend = days.map((k, i) => ({ x: k.slice(5), y: redeemedSeries[i] }));
-
-    const revenue = sum(cur, (r) => r.final), given = sum(cur, (r) => r.discount), redeemed = sum(cur, coupons);
-    const assignedAll = st.assignments.length, assignedUsed = st.assignments.filter((a) => a.redeemedAt).length;
-    const rate = assignedAll ? Math.round((assignedUsed / assignedAll) * 100) : null;
-
-    const byCode = {}, byCampaign = {};
-    cur.forEach((r) => r.applied.forEach((a) => {
-      byCode[a.code] = (byCode[a.code] || 0) + 1;
-      const b = (byCampaign[a.campaignId] ||= { name: a.campaignName, revenue: 0, uses: 0 });
-      b.uses += 1; b.revenue += r.final / r.applied.length;
-    }));
-    const topCodes = Object.entries(byCode).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([code, n]) => ({ code, n }));
-    const best = Object.values(byCampaign).sort((a, b) => b.revenue - a.revenue).slice(0, 5).map((c) => ({ ...c, revenue: Math.round(c.revenue) }));
+    const [a, b] = result.data || [];
+    if (!a) return null;
+    const k = a.kpis || {}, pk = b?.kpis || {};
+    const byDay = new Map((a.daily || []).map((d) => [String(d.day), d]));
+    const days = [];
+    for (let i = 0; i < range; i += 1) {
+      const d = new Date(`${cur.from}T00:00:00`); d.setDate(d.getDate() + i);
+      const p = (n) => String(n).padStart(2, "0");
+      days.push(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+    }
+    const reds = days.map((d) => num(byDay.get(d)?.redemptions));
+    const given = days.map((d) => num(byDay.get(d)?.discount_inr));
+    const top = a.top_discounts || [];
+    const topCodes = [...top].sort((x, y) => num(y.redemptions) - num(x.redemptions)).slice(0, 5);
+    const best = [...top].sort((x, y) => num(y.revenue_inr) - num(x.revenue_inr)).slice(0, 5);
     return {
-      revenue, given, redeemed, rate, assignedAll, assignedUsed, trend, topCodes, best,
-      topMax: Math.max(1, ...topCodes.map((c) => c.n)),
-      bestTotal: Math.max(1, best.reduce((a, c) => a + c.revenue, 0)),
-      d: { revenue: pct(revenue, sum(prev, (r) => r.final)), given: pct(given, sum(prev, (r) => r.discount)), redeemed: pct(redeemed, sum(prev, coupons)) },
-      s: { revenue: series((r) => r.final), given: series((r) => r.discount), redeemed: redeemedSeries },
+      revenue: num(k.revenue_after_discount_inr), given: num(k.discount_given_inr), redeemed: num(k.redemptions),
+      students: num(k.unique_students), active: num(a.active_discounts),
+      d: { revenue: pct(num(k.revenue_after_discount_inr), num(pk.revenue_after_discount_inr)),
+           given: pct(num(k.discount_given_inr), num(pk.discount_given_inr)),
+           redeemed: pct(num(k.redemptions), num(pk.redemptions)) },
+      s: { given, redeemed: reds },
+      trend: days.map((d, i) => ({ x: d.slice(5), y: reds[i] })),
+      topCodes, topMax: Math.max(1, ...topCodes.map((c) => num(c.redemptions))),
+      best, bestTotal: Math.max(1, best.reduce((s, c) => s + num(c.revenue_inr), 0)),
     };
-  }, [st, range]);
+  }, [result.data, range, cur.from]);
+
+  const head = (
+    <div className="ul-dov-head">
+      <span className="ul-dov-head__ico"><IconPercent size={22} /></span>
+      <div className="ul-dov-head__text">
+        <h3>Performance summary</h3>
+        <p>Track the performance of your discounts and offers</p>
+      </div>
+      <select className="ul-dov-range" value={range} onChange={(e) => setRange(Number(e.target.value))} aria-label="Date range">
+        {RANGES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
+      </select>
+    </div>
+  );
+
+  if (result.loading && !m) return <div className="ul-dov">{head}<div className="ul-edu-empty">Loading the performance summary…</div></div>;
+  if (result.error || !m) {
+    return (
+      <div className="ul-dov">{head}
+        <div className="ul-edu-empty">Couldn't load the performance summary. {result.error?.message}{" "}
+          <button type="button" className="ul-btn ul-btn--ghost" onClick={() => result.refetch().catch(() => {})}>Retry</button>
+        </div>
+      </div>
+    );
+  }
 
   const list = m.revenue + m.given;
   const paidPct = list ? (m.revenue / list) * 100 : 0;
 
   return (
     <div className="ul-dov">
-      <div className="ul-dov-head">
-        <span className="ul-dov-head__ico"><IconPercent size={22} /></span>
-        <div className="ul-dov-head__text">
-          <h3>Performance summary</h3>
-          <p>Track the performance of your discounts and offers</p>
-        </div>
-        <select className="ul-dov-range" value={range} onChange={(e) => setRange(Number(e.target.value))} aria-label="Date range">
-          {RANGES.map((r) => <option key={r.v} value={r.v}>{r.l}</option>)}
-        </select>
-      </div>
+      {head}
 
       <div className="ul-dov-kpis">
-        <Kpi tone="red" icon={<IconWallet size={18} />} label="Revenue from discounts" value={inr(m.revenue)} delta={m.d.revenue} spark={m.s.revenue} range={range} />
+        <Kpi tone="red" icon={<IconWallet size={18} />} label="Revenue from discounts" value={inr(m.revenue)} delta={m.d.revenue} range={range} />
         <Kpi tone="amber" icon={<IconPercent size={18} />} label="Total discounts given" value={inr(m.given)} delta={m.d.given} spark={m.s.given} range={range} />
         <Kpi tone="red" icon={<IconChart size={18} />} label="Coupon redemptions" value={m.redeemed} delta={m.d.redeemed} spark={m.s.redeemed} range={range} />
         <div className="ul-dov-kpi">
           <span className="ul-dov-ico is-green"><IconUsers size={18} /></span>
           <div className="ul-dov-kpi__body">
-            <span className="ul-dov-kpi__label">Redemption rate</span>
-            <span className="ul-dov-kpi__value">{m.rate == null ? "—" : `${m.rate}%`}</span>
-            <span className="ul-dov-kpi__delta"><em>{m.assignedAll ? `${m.assignedUsed} of ${m.assignedAll} assigned coupons used` : "No coupons assigned to students yet"}</em></span>
+            <span className="ul-dov-kpi__label">Students who saved</span>
+            <span className="ul-dov-kpi__value">{m.students}</span>
+            <span className="ul-dov-kpi__delta"><em>{m.active} active discount{m.active === 1 ? "" : "s"} right now</em></span>
           </div>
         </div>
       </div>
@@ -145,11 +161,11 @@ export default function DiscountOverview() {
               <thead><tr><th>#</th><th>Coupon code</th><th>Redemptions</th><th>Usage</th></tr></thead>
               <tbody>
                 {m.topCodes.map((c, i) => (
-                  <tr key={c.code}>
+                  <tr key={c.discount_id}>
                     <td><span className="ul-dov-rank">{i + 1}</span></td>
-                    <td><span className="ul-dov-code">{c.code}</span></td>
-                    <td className="ul-dov-num">{c.n}</td>
-                    <td><div className="ul-dov-bar"><div className="ul-dov-bar__track"><div style={{ width: `${(c.n / m.topMax) * 100}%` }} /></div><span>{Math.round((c.n / m.topMax) * 100)}%</span></div></td>
+                    <td><span className="ul-dov-code">{c.coupon_code}</span></td>
+                    <td className="ul-dov-num">{num(c.redemptions)}</td>
+                    <td><div className="ul-dov-bar"><div className="ul-dov-bar__track"><div style={{ width: `${(num(c.redemptions) / m.topMax) * 100}%` }} /></div><span>{Math.round((num(c.redemptions) / m.topMax) * 100)}%</span></div></td>
                   </tr>
                 ))}
               </tbody>
@@ -167,12 +183,12 @@ export default function DiscountOverview() {
               <thead><tr><th>#</th><th>Discount name</th><th>Redemptions</th><th>Revenue (Discounted)</th><th>Performance</th></tr></thead>
               <tbody>
                 {m.best.map((c, i) => (
-                  <tr key={c.name}>
+                  <tr key={c.discount_id}>
                     <td><span className="ul-dov-rank">{i + 1}</span></td>
                     <td className="ul-dov-name">{c.name}</td>
-                    <td className="ul-dov-num">{c.uses}</td>
-                    <td className="ul-dov-num">{inr(c.revenue)}</td>
-                    <td><div className="ul-dov-bar"><div className="ul-dov-bar__track"><div style={{ width: `${(c.revenue / m.bestTotal) * 100}%` }} /></div><span>{Math.round((c.revenue / m.bestTotal) * 100)}%</span></div></td>
+                    <td className="ul-dov-num">{num(c.redemptions)}</td>
+                    <td className="ul-dov-num">{inr(c.revenue_inr)}</td>
+                    <td><div className="ul-dov-bar"><div className="ul-dov-bar__track"><div style={{ width: `${(num(c.revenue_inr) / m.bestTotal) * 100}%` }} /></div><span>{Math.round((num(c.revenue_inr) / m.bestTotal) * 100)}%</span></div></td>
                   </tr>
                 ))}
               </tbody>

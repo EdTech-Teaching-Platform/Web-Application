@@ -40,3 +40,5 @@ export const isAccountBlocked = (error) => error?.code === "account_blocked";
 export const isNotFound = (error) => error?.code === "P0002";
 export const isRuleError = (error) => error?.code === "P0001";
 export const isNotAvailable = (error) => error?.code === "0A000";
+// student_enroll on a paid series (20261206090200): UL402 "Please buy this series."
+export const isPaymentRequired = (error) => error?.code === "UL402";

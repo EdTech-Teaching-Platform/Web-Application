@@ -24,4 +24,8 @@ export const discountsApi = {
     p_from: filters.from || null, p_to: filters.to || null, p_page: filters.page || 1, p_size: filters.size || 10,
   })),
   exportRedemptions: (from, to) => callRpc("export_discount_redemptions", { p_from: from || null, p_to: to || null }),
+  // Paid test series for the "selected series" scope (a discount applies only to paid series).
+  seriesOptions: async () => listResult(await callRpc("list_test_series", { p_pricing: "paid", p_page: 1, p_size: 100 }))
+    .rows.map((s) => ({ id: s.id, title: s.title, price: Number(s.price_inr || 0), status: s.status })),
+  logExport: (page, filters, rows) => callRpc("log_export", { p_page: page, p_filters: filters || {}, p_rows: rows }),
 };

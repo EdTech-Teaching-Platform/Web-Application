@@ -11,7 +11,7 @@ import StatusBadge from "../../../components/ui/StatusBadge";
 import { EmptyPanel, ErrorState, LoadingState } from "../components/PageState";
 import { useStudentData } from "../hooks/useStudentData";
 import { studentSeriesApi } from "../services/studentSeriesApi";
-import { isNotAvailable, isNotFound } from "../services/studentRpc";
+import { isNotAvailable, isPaymentRequired, isNotFound } from "../services/studentRpc";
 import LoginPrompt from "../../../public/components/LoginPrompt";
 import { ATTEMPT_STATUS, formatDate, formatMinutes, formatPercent, priceLabel } from "../utils/format";
 import { MyFeedbackList } from "../components/FeedbackForm";
@@ -150,7 +150,7 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
       await studentSeriesApi.enroll(seriesId);
       await reload();
     } catch (err) {
-      setNotice(isNotAvailable(err) ? "Paid test series can't be bought yet. Free series are open now." : err.message);
+      setNotice(isPaymentRequired(err) || isNotAvailable(err) ? "Paid test series can't be bought yet. Free series are open now." : err.message);
     } finally {
       setEnrolling(false);
     }
