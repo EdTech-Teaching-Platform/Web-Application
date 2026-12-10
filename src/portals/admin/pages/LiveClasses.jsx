@@ -19,6 +19,7 @@ import { Modal, Tabs, useToast } from "./discounts/DiscountsShared";
 import ConfirmModal from "../components/ConfirmModal";
 import { cancelLiveClass, deleteLiveClass, endLiveClass, listLiveClasses, scheduleLiveClass, updateLiveClass } from "../../../services/liveClassApi";
 import { DURATIONS, classChanges, durationMinutes, toLocalInput, whenLabel } from "../../../services/liveClassTime";
+import { gradesLabel } from "../../../services/liveClassEligibility";
 import "../components/AdminChrome.css";
 import "./AdminDashboard.css";
 import "./InstitutionManagement.css";
@@ -89,10 +90,10 @@ function ClassFormModal({ courses, session, onClose, onSave }) {
           <span className="ul-inst-field__label">Course</span>
           <select value={form.course_id} onChange={set("course_id")} disabled={live}>
             <option value="">Choose a course</option>
-            {courseOptions.map((c) => <option key={c.id} value={c.id}>{c.title}{c.educator_name ? ` · ${c.educator_name}` : " · no teacher"}</option>)}
+            {courseOptions.map((c) => <option key={c.id} value={c.id}>{c.title}{c.grades?.length ? ` (${gradesLabel(c.grades)})` : ""}{c.educator_name ? ` · ${c.educator_name}` : " · no teacher"}</option>)}
           </select>
         </label>
-        {course && !live && <p className="ul-lc-hint ul-inst-field--full">Taught by {course.educator_name || "no one yet"}. They start the class; enrolled students see it under Upcoming.</p>}
+        {course && !live && <p className="ul-lc-hint ul-inst-field--full">Taught by {course.educator_name || "no one yet"}. They start the class; enrolled students see it under Upcoming. {course.grades?.length ? `Only ${gradesLabel(course.grades)} students can join.` : "No class set on this course: every enrolled student can join."}</p>}
         <label className="ul-inst-field ul-inst-field--full">
           <span className="ul-inst-field__label">Title</span>
           <input value={form.title} onChange={set("title")} maxLength={150} placeholder="e.g. Chapter 4: Quadratic equations" />

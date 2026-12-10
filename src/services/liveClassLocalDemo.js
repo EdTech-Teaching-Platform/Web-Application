@@ -9,10 +9,14 @@
 // `npm run dev` starts again from the sample data. Nothing is sent to
 // Supabase or 100ms.
 // Same answers as the edge function: list / schedule / update / delete / join / leave / end / cancel.
+// Class eligibility: the browser sends the signed-in student's real grade
+// (student_profiles.grade) as `grade`, and the same rule as the function decides.
+import { classEligibility, courseGrades } from "../../supabase/functions/_shared/classGrades.js";
+
 const COURSES = [
-  { id: "demo-c1", title: "Class 10 Mathematics", educator_id: "demo-t1", educator_name: "Ms. Priya Sharma" },
-  { id: "demo-c2", title: "Class 10 Science", educator_id: "demo-t2", educator_name: "Mr. Arjun Verma" },
-  { id: "demo-c3", title: "Class 12 Physics", educator_id: "demo-t2", educator_name: "Mr. Arjun Verma" },
+  { id: "demo-c1", title: "Class 10 Mathematics", educator_id: "demo-t1", educator_name: "Ms. Priya Sharma", target_grades: ["10th Grade"] },
+  { id: "demo-c2", title: "Class 10 Science", educator_id: "demo-t2", educator_name: "Mr. Arjun Verma", target_grades: ["10th Grade"] },
+  { id: "demo-c3", title: "Class 12 Physics", educator_id: "demo-t2", educator_name: "Mr. Arjun Verma", target_grades: ["12th Grade"] },
 ];
 
 const iso = (now, min) => new Date(now + min * 60000).toISOString();
@@ -39,17 +43,36 @@ export function seed(now = Date.now()) {
   };
 }
 
+// The signed-in student's grade, read from their own student_profiles row
+// (browser only; the dev server has no Supabase session).
+async function myGrade() {
+  try {
+    const { supabase } = await import("./supabaseClient");
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user?.id) return null;
+    const { data } = await supabase.from("student_profiles").select("grade").eq("user_id", session.user.id).maybeSingle();
+    return data?.grade ?? null;
+  } catch { return null; }
+}
+
 // Browser side: ask the dev server.
 export async function handle(action, body = {}) {
+  if (body.portal === "student" && (action === "list" || action === "join")) body = { ...body, grade: await myGrade() };
   const res = await fetch("/__live-class-demo", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, body }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Local demo server isn't running. Restart npm run dev.");
+  if (!res.ok) {
+    const err = new Error(data.error || "Local demo server isn't running. Restart npm run dev.");
+    err.code = data.code;
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 
-const titleOf = (id) => COURSES.find((c) => c.id === id)?.title ?? null;
+const courseOf = (id) => COURSES.find((c) => c.id === id);
+const titleOf = (id) => courseOf(id)?.title ?? null;
 const teacherOf = (id) => COURSES.find((c) => c.educator_id === id)?.educator_name ?? null;
 const view = (s) => ({ ...s, course_title: titleOf(s.course_id) });
 const open = (s) => ["scheduled", "live"].includes(s.status);
@@ -68,7 +91,10 @@ export function run(db, action, body = {}) {
   if (action === "list") {
     if (body.portal === "student") {
       return {
-        upcoming: db.sessions.filter((s) => open(s) && new Date(s.scheduled_end) > now).sort(byStart).map(view),
+        upcoming: db.sessions.filter((s) => open(s) && new Date(s.scheduled_end) > now).sort(byStart).map((s) => {
+          const check = classEligibility(body.grade, courseOf(s.course_id));
+          return { ...view(s), course_grades: check.course_grades, eligible: check.eligible, not_eligible_message: check.eligible ? null : check.message };
+        }),
         mine: db.sessions.filter((s) => db.attended[s.id] && s.status !== "live").sort((a, b) => byStart(b, a))
           .map((s) => ({ ...view(s), attended_at: db.attended[s.id] })),
       };
@@ -79,7 +105,9 @@ export function run(db, action, body = {}) {
       attendee_count: (db.others[s.id] || 0) + (db.attended[s.id] ? 1 : 0),
     }));
     return {
-      courses: body.portal === "admin" ? COURSES : COURSES.map(({ id, title }) => ({ id, title })),
+      courses: COURSES.map(({ target_grades: _t, ...c }) => (body.portal === "admin"
+        ? { ...c, grades: courseGrades({ ...c, target_grades: _t }) }
+        : { id: c.id, title: c.title, grades: courseGrades({ ...c, target_grades: _t }) })),
       upcoming: rows.filter(open).sort(byStart),
       past: rows.filter((s) => !open(s)).sort((a, b) => byStart(b, a)),
     };
@@ -149,6 +177,10 @@ export function run(db, action, body = {}) {
     if (!open(s)) throw new Error("This class has ended.");
     const asTeacher = body.portal === "teacher";
     const asAdmin = body.portal === "admin";
+    if (!asTeacher && !asAdmin) {
+      const check = classEligibility(body.grade, courseOf(s.course_id));
+      if (!check.eligible) throw Object.assign(new Error(check.message), { code: "not_eligible", status: 403 });
+    }
     if (!asTeacher && s.status !== "live") throw new Error(asAdmin ? "The class hasn't started yet. You can join once the teacher goes live." : "The class hasn't started yet. Join when your teacher goes live.");
     if (asAdmin) return { demo: true, role: "admin", session: { ...view(s), educator_name: teacherOf(s.educator_id) } };
     if (asTeacher && s.status !== "live") Object.assign(s, { status: "live", actual_start: s.actual_start || now.toISOString() });

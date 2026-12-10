@@ -5,6 +5,24 @@ import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import { VideoIcon } from "../ui/icons";
 import { DURATIONS, classChanges, durationMinutes, toLocalInput, whenLabel } from "../../services/liveClassTime";
+import { gradesLabel } from "../../services/liveClassEligibility";
+
+// Shown when a student tries to join a class that isn't for their school class
+// (the live-class function refuses it too: code "not_eligible").
+export function NotEligibleModal({ open, message, onClose, action }) {
+  return (
+    <Modal open={open} onClose={onClose} title="You're not eligible for this class"
+      footer={action || <Button onClick={onClose}>OK</Button>}>
+      <div className="flex gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger/10 text-lg text-danger" aria-hidden="true">!</span>
+        <div className="text-sm leading-6 text-text/70">
+          <p>{message || "This live class isn't for your class, so you can't join it."}</p>
+          <p className="mt-2 text-text/55">If your class is wrong, update it in your profile. If you think this is a mistake, contact your teacher.</p>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
 const dateTime = (value) => {
   const d = new Date(value);
@@ -56,6 +74,8 @@ function Status({ loading, error, onRetry }) {
 // Student: "Upcoming" (enrolled courses) and "My live classes" (classes they attended).
 export function StudentLiveClassesView({ upcoming = [], mine = [], loading, error, onRetry, onJoin, now = new Date(), initialTab = "upcoming" }) {
   const [tab, setTab] = useState(initialTab);
+  const [blocked, setBlocked] = useState(null); // the class a student can't join
+  const join = (s) => (s.eligible === false ? setBlocked(s) : onJoin(s));
   const tabClass = (key) => `rounded-full px-4 py-2 text-sm font-semibold ${tab === key ? "bg-white text-text shadow-sm" : "text-text/60"}`;
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
@@ -71,10 +91,13 @@ export function StudentLiveClassesView({ upcoming = [], mine = [], loading, erro
           ? <Empty title="No upcoming live classes" body="When a teacher of your courses schedules a class, it shows up here." />
           : <ul className="space-y-3">{upcoming.map((s) => (
             <ClassCard key={s.id} session={s}
-              meta={`${dateTime(s.scheduled_start)} · ${minutesBetween(s.scheduled_start, s.scheduled_end)} min`}
-              right={s.status === "live"
-                ? <><Badge live>Live</Badge><Button onClick={() => onJoin(s)}>Join class</Button></>
-                : <Badge>{whenLabel(s, now)}</Badge>} />
+              meta={`${dateTime(s.scheduled_start)} · ${minutesBetween(s.scheduled_start, s.scheduled_end)} min${s.course_grades?.length ? ` · For ${gradesLabel(s.course_grades)}` : ""}`}
+              right={<>
+                {s.eligible === false && <span className="rounded-full bg-text/5 px-2.5 py-1 text-xs font-semibold text-text/60">Not for your class</span>}
+                {s.status === "live"
+                  ? <><Badge live>Live</Badge><Button onClick={() => join(s)}>Join class</Button></>
+                  : <Badge>{whenLabel(s, now)}</Badge>}
+              </>} />
           ))}</ul>)}
         {!loading && !error && tab === "mine" && (mine.length === 0
           ? <Empty title="No live classes yet" body="Classes you join appear here." />
@@ -84,6 +107,7 @@ export function StudentLiveClassesView({ upcoming = [], mine = [], loading, erro
               right={<span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Attended</span>} />
           ))}</ul>)}
       </div>
+      <NotEligibleModal open={Boolean(blocked)} message={blocked?.not_eligible_message} onClose={() => setBlocked(null)} />
     </div>
   );
 }
@@ -187,8 +211,12 @@ export function TeacherLiveClassesView({ courses = [], upcoming = [], past = [],
         <label className="block text-sm font-semibold text-text">Course
           <select value={form.course_id} onChange={set("course_id")} className={field}>
             <option value="">Choose a course</option>
-            {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            {courses.map((c) => <option key={c.id} value={c.id}>{c.title}{c.grades?.length ? ` (${gradesLabel(c.grades)})` : ""}</option>)}
           </select>
+          {(() => {
+            const grades = courses.find((c) => c.id === form.course_id)?.grades;
+            return form.course_id ? <span className="mt-1 block text-xs font-normal text-text/55">{grades?.length ? `Only ${gradesLabel(grades)} students can join.` : "No class set on this course: every enrolled student can join."}</span> : null;
+          })()}
         </label>
         <label className="block text-sm font-semibold text-text">Title
           <input value={form.title} onChange={set("title")} maxLength={150} placeholder="e.g. Chapter 4: Quadratic equations" className={field} />

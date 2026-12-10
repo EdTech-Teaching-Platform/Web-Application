@@ -117,6 +117,31 @@ src/services/hms/classExtras.js). Not in the simulated meeting.
 viewer-realtime can read and answer polls. If a button says the role isn't
 allowed, check the template's role permissions in the 100ms dashboard.
 
+## Who can join: class eligibility (2026-12-10)
+
+A student may only join a live class meant for their school class. Before this,
+any student enrolled in the course could join (e.g. a Class 10 student enrolled in
+a Class 12 course).
+
+- Student's class: `student_profiles.grade` (onboarding saves "10th Grade").
+- Class's grades: the course's `target_grades` (["12th Grade"], ["11", "12"],
+  ["Class 9-10"]...); if empty, a class number in the course title ("Class 12 Physics").
+  A course with neither is open to every enrolled student.
+- One rule for everyone: `supabase/functions/_shared/classGrades.js` (plain JS),
+  used by the `live-class` function, the local demo store and the pages
+  (`src/services/liveClassEligibility.js` re-exports it).
+- Server: `join` refuses with 403 `{ code: "not_eligible", error }`; a student
+  with no class on their profile is refused too (asked to add it). `list` marks
+  each upcoming class `eligible` / `not_eligible_message` / `course_grades`.
+  Admins and the class's teacher are never checked.
+- Pages: the student list shows "For Class 12" and "Not for your class"; Join on
+  such a class opens the pop-up "You're not eligible for this class". Opening the
+  class link directly shows the same pop-up (from the server's answer). Dashboard
+  reminders skip those classes. Teacher and admin forms show which class each
+  course is for.
+- Local demo: the browser sends the signed-in student's real grade; sample
+  courses are Class 10 (Maths, Science) and Class 12 (Physics).
+
 ## Admin
 
 Own sidebar section **Live Classes** (2026-12-09):

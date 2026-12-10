@@ -41,6 +41,7 @@ import { HmsChat, PeopleList } from "./RoomSidePanel";
 import MeetingLayout from "./MeetingLayout";
 import { CameraIcon, CameraOffIcon, CoffeeIcon, FullscreenIcon, HandIcon, MicIcon, MicOffIcon, PollIcon, ScreenShareIcon, SettingsIcon, SmileIcon } from "./meetingIcons";
 import { DeviceSettings, PollsPanel, ReactionPicker, ReactionsOverlay } from "./ClassExtras";
+import { NotEligibleModal } from "./LiveClassLists";
 import { isBeRightBack, withBeRightBack } from "../../services/hms/classExtras";
 
 const HOST_ROLES = ["host", "teacher", "broadcaster", "educator", "co-host"];
@@ -52,6 +53,7 @@ function Setup({ portal, sessionId, initialCode, user, onJoined }) {
   const [name, setName] = useState(() => displayNameFor(user));
   const [code, setCode] = useState(initialCode);
   const [error, setError] = useState("");
+  const [notEligible, setNotEligible] = useState(""); // message for the pop-up
   const [joining, setJoining] = useState(false);
   const isTeacher = portal === "teacher";
   const isAdmin = portal === "admin";
@@ -87,7 +89,8 @@ function Setup({ portal, sessionId, initialCode, user, onJoined }) {
         onJoined({});
       }
     } catch (err) {
-      setError(friendlyHmsError(err));
+      if (err?.code === "not_eligible") setNotEligible(err.message);
+      else setError(friendlyHmsError(err));
     } finally {
       setJoining(false);
     }
@@ -125,6 +128,8 @@ function Setup({ portal, sessionId, initialCode, user, onJoined }) {
           <p className="text-center text-xs"><Link to={listPathFor(portal)} className="font-semibold text-primary">Back to live classes</Link></p>
         </form>
       </div>
+      <NotEligibleModal open={Boolean(notEligible)} message={notEligible} onClose={() => setNotEligible("")}
+        action={<Link to={listPathFor(portal)} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white">Back to live classes</Link>} />
     </div>
   );
 }

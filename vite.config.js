@@ -62,7 +62,7 @@ function liveClassDemo(env) {
           if (action === 'reset') return send(200, { ok: true })
           send(200, demo.run(db, String(action || ''), body || {}))
         } catch (error) {
-          send(400, { error: error.message || 'Demo error' })
+          send(error.status || 400, { error: error.message || 'Demo error', ...(error.code ? { code: error.code } : {}) })
         }
       })
     },

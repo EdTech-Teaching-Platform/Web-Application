@@ -1,6 +1,7 @@
 // Live classes on 100ms. One function, POST { action, ... }:
 //   list      { portal: 'student' | 'teacher' | 'admin' }
-//             student: upcoming classes of courses they're enrolled in, and the
+//             student: upcoming classes of courses they're enrolled in (each with
+//             eligible / not_eligible_message for their class), and the
 //             classes they attended ("My live classes").
 //             teacher: their classes and their courses (for scheduling).
 //             admin: every class on the platform, all courses, teacher names
@@ -20,7 +21,11 @@
 //             admin: only while the class is live, gets the teacher role with
 //             camera and mic off (to watch, moderate, run polls or end it);
 //             attendance row role 'observer'.
-//             enrolled student: only while the class is live, gets the viewer role.
+//             enrolled student: only while the class is live, and only if the
+//             class is for their school class (student_profiles.grade vs the
+//             course's target_grades / title, _shared/classGrades.js). Otherwise
+//             403 { code: "not_eligible", error } and the page shows a pop-up.
+//             Gets the viewer role.
 //             Attendance is written to session_participants.
 //   leave     { session_id }   sets left_at on the caller's attendance row
 //   cancel    { session_id }   educator or admin: cancels a class that hasn't started
@@ -35,6 +40,7 @@
 // (default "teacher"), HMS_STUDENT_ROLE (default "student").
 import { clients, fail, json, options, requireUser } from "../_shared/auth.ts";
 import { hmsAppToken, hmsManagementToken, validateSchedule } from "../_shared/hms.ts";
+import { classEligibility, courseGrades } from "../_shared/classGrades.js";
 
 const SESSION_COLUMNS = "id, title, description, course_id, educator_id, scheduled_start, scheduled_end, actual_start, actual_end, status, meeting_id, chat_enabled";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,6 +87,18 @@ Deno.serve(async (req) => {
       return (data ?? []).some((e) => !e.expiry_date || new Date(e.expiry_date as string) > new Date());
     }
 
+    async function myGrade() {
+      const { data } = await admin.from("student_profiles").select("grade").eq("user_id", user.id).maybeSingle();
+      return (data?.grade as string | null) ?? null;
+    }
+
+    async function coursesById(ids: string[]) {
+      const unique = [...new Set(ids.filter(Boolean))];
+      if (!unique.length) return new Map<string, Record<string, unknown>>();
+      const { data } = await admin.from("courses").select("id, title, target_grades").in("id", unique);
+      return new Map((data ?? []).map((c) => [c.id as string, c as Record<string, unknown>]));
+    }
+
     async function loadSession() {
       const id = String(body.session_id ?? "");
       if (!UUID.test(id)) throw new Error("session_id is required");
@@ -96,7 +114,7 @@ Deno.serve(async (req) => {
         if (!(await isAdmin())) throw new Error("Admins only");
         const [{ data: sessions, error }, { data: courses }] = await Promise.all([
           admin.from("live_sessions").select(SESSION_COLUMNS).order("scheduled_start", { ascending: false }).limit(300),
-          admin.from("courses").select("id, title, educator_id").order("title").limit(1000),
+          admin.from("courses").select("id, title, educator_id, target_grades").order("title").limit(1000),
         ]);
         if (error) throw new Error(error.message);
         const list = sessions ?? [];
@@ -120,7 +138,7 @@ Deno.serve(async (req) => {
           attendee_count: attended.get(s.id as string)?.size ?? 0,
         }));
         return json({
-          courses: (courses ?? []).map((c) => ({ id: c.id, title: c.title, educator_id: c.educator_id, educator_name: names.get(c.educator_id as string) ?? null })),
+          courses: (courses ?? []).map((c) => ({ id: c.id, title: c.title, educator_id: c.educator_id, educator_name: names.get(c.educator_id as string) ?? null, grades: courseGrades(c) })),
           upcoming: rows.filter((s) => ["scheduled", "live"].includes(String(s.status))).reverse(),
           past: rows.filter((s) => !["scheduled", "live"].includes(String(s.status))),
         });
@@ -128,13 +146,13 @@ Deno.serve(async (req) => {
       if (body.portal === "teacher") {
         const [{ data: sessions, error }, { data: courses }] = await Promise.all([
           admin.from("live_sessions").select(SESSION_COLUMNS).eq("educator_id", user.id).order("scheduled_start", { ascending: false }).limit(200),
-          admin.from("courses").select("id, title").eq("educator_id", user.id).order("title"),
+          admin.from("courses").select("id, title, target_grades").eq("educator_id", user.id).order("title"),
         ]);
         if (error) throw new Error(error.message);
         const titles = new Map((courses ?? []).map((c) => [c.id as string, c.title as string]));
         const list = (sessions ?? []).map((s) => publicSession(s, titles));
         return json({
-          courses: courses ?? [],
+          courses: (courses ?? []).map((c) => ({ id: c.id, title: c.title, grades: courseGrades(c) })),
           upcoming: list.filter((s) => ["scheduled", "live"].includes(String(s.status))).reverse(),
           past: list.filter((s) => !["scheduled", "live"].includes(String(s.status))),
         });
@@ -153,11 +171,18 @@ Deno.serve(async (req) => {
           ? admin.from("live_sessions").select(SESSION_COLUMNS).in("id", attendedIds).order("scheduled_start", { ascending: false }).limit(200)
           : Promise.resolve({ data: [] }),
       ]);
-      const titles = await courseTitles([...(upcoming ?? []), ...(mine ?? [])].map((s) => s.course_id as string));
+      const [courseMap, grade] = await Promise.all([
+        coursesById([...(upcoming ?? []), ...(mine ?? [])].map((s) => s.course_id as string)),
+        myGrade(),
+      ]);
+      const titles = new Map([...courseMap].map(([id, c]) => [id, c.title as string]));
       const firstJoin = new Map<string, string>();
       for (const a of attended ?? []) if (a.joined_at && !firstJoin.has(a.session_id as string)) firstJoin.set(a.session_id as string, a.joined_at as string);
       return json({
-        upcoming: (upcoming ?? []).map((s) => publicSession(s, titles)),
+        upcoming: (upcoming ?? []).map((s) => {
+          const check = classEligibility(grade, courseMap.get(s.course_id as string));
+          return { ...publicSession(s, titles), course_grades: check.course_grades, eligible: check.eligible, not_eligible_message: check.eligible ? null : check.message };
+        }),
         mine: (mine ?? []).filter((s) => s.status !== "live").map((s) => ({ ...publicSession(s, titles), attended_at: firstJoin.get(s.id as string) ?? null })),
       });
     }
@@ -186,6 +211,11 @@ Deno.serve(async (req) => {
         const enrolled = await activeEnrollment(session.course_id as string);
         asAdmin = !enrolled && (await isAdmin());
         if (!enrolled && !asAdmin) throw new Error("forbidden: you're not enrolled in this course");
+        if (!asAdmin) {
+          const [courseMap, grade] = await Promise.all([coursesById([session.course_id as string]), myGrade()]);
+          const check = classEligibility(grade, courseMap.get(session.course_id as string));
+          if (!check.eligible) return json({ error: check.message, code: "not_eligible", reason: check.reason, course_grades: check.course_grades }, 403);
+        }
         if (session.status !== "live" || !session.meeting_id) throw new Error(asAdmin ? "The class hasn't started yet. You can join once the teacher goes live." : "The class hasn't started yet. Join when your teacher goes live.");
       }
       const keys = { accessKey: env("HMS_ACCESS_KEY"), secret: env("HMS_APP_SECRET") };

@@ -174,10 +174,10 @@ describe("live class local demo mode", () => {
     const course = before.courses[0];
     const { session } = await handle("schedule", { course_id: course.id, title: "Test class", scheduled_start: new Date(Date.now() + 60000).toISOString(), duration_minutes: 30 });
 
-    await expect(handle("join", { session_id: session.id, portal: "student" })).rejects.toThrow(/hasn't started/);
+    await expect(handle("join", { session_id: session.id, portal: "student", grade: "10th Grade" })).rejects.toThrow(/hasn't started/);
     const teacherJoin = await handle("join", { session_id: session.id, portal: "teacher" });
     expect(teacherJoin).toMatchObject({ demo: true, role: "teacher" });
-    expect(await handle("join", { session_id: session.id, portal: "student" })).toMatchObject({ demo: true, role: "student" });
+    expect(await handle("join", { session_id: session.id, portal: "student", grade: "10th Grade" })).toMatchObject({ demo: true, role: "student" });
 
     await handle("end", { session_id: session.id });
     const student = await handle("list", { portal: "student" });

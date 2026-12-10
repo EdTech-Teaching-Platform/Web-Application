@@ -19,7 +19,8 @@ const DAY = 24 * 60 * 60 * 1000;
 
 // Live classes first, then the soonest ones in the next 7 days; at most `limit`.
 export function pickReminders(upcoming = [], now = new Date(), limit = 3) {
-  const soon = upcoming.filter((s) => s.status === "live" || (new Date(s.scheduled_start) - now < 7 * DAY && new Date(s.scheduled_end) > now));
+  // Classes that aren't for the student's class aren't reminded about.
+  const soon = upcoming.filter((s) => s.eligible !== false).filter((s) => s.status === "live" || (new Date(s.scheduled_start) - now < 7 * DAY && new Date(s.scheduled_end) > now));
   return soon.sort((a, b) => (a.status === "live") === (b.status === "live")
     ? new Date(a.scheduled_start) - new Date(b.scheduled_start)
     : a.status === "live" ? -1 : 1).slice(0, limit);
