@@ -22,6 +22,8 @@ const EducatorOnboarding = lazy(() => import("./pages/EducatorOnboarding"));
 const TestSeriesWizard = lazy(() => import("../admin/pages/TestSeriesWizard"));
 const TestSeriesDetail = lazy(() => import("../admin/pages/TestSeriesDetail"));
 const TestDetail = lazy(() => import("../admin/pages/TestDetail"));
+const LiveClassRoom = lazy(() => import("../../components/liveclass/LiveClassRoom"));
+const LiveClasses = lazy(() => import("../../components/liveclass/LiveClassPages").then((m) => ({ default: m.TeacherLiveClasses })));
 
 // Full-page routes outside TeacherLayout (no portal chrome). Registration is
 // /teacher/register (src/auth/routes.jsx).
@@ -45,6 +47,10 @@ const teacherRoutes = (
     <Route path="evaluate/:attemptId" element={<EvaluateAttempt />} />
     <Route path="stats" element={<EducatorStats />} />
     <Route path="profile" element={<EducatorProfilePage />} />
+    {/* live class on 100ms (components/liveclass, docs/LIVE_CLASS_100MS.md) */}
+    <Route path="live-class" element={<LiveClasses />} />
+    <Route path="live-class/join" element={<LiveClassRoom portal="teacher" />} />
+    <Route path="live-class/:sessionId" element={<LiveClassRoom portal="teacher" />} />
 
     {/* old URLs */}
     <Route path="testseries/*" element={<Navigate to="/teacher/test-series" replace />} />

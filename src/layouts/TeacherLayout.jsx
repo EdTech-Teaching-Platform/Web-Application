@@ -13,7 +13,7 @@ import { GATE } from "../portals/teacher/utils/onboarding";
 import { useProfileCompletion } from "../portals/teacher/hooks/useProfileCompletion";
 import { useAssignmentNotifications } from "../portals/teacher/hooks/useAssignmentNotifications";
 import AssignmentNotice from "../portals/teacher/components/AssignmentNotice";
-import { HomeIcon, AssignmentIcon, FileTextIcon, PencilIcon, ChartIcon, UsersIcon, LogoutIcon, CheckCircleIcon } from "../components/ui/icons";
+import { HomeIcon, AssignmentIcon, FileTextIcon, PencilIcon, ChartIcon, UsersIcon, LogoutIcon, CheckCircleIcon, VideoIcon } from "../components/ui/icons";
 
 // Educator Studio chrome (sidebar + top bar) for every /teacher/* page, behind
 // the verification gate:
@@ -30,6 +30,7 @@ const NAV_ITEMS = [
   { to: "/teacher/test-series/new", label: "Create Test Series", icon: PencilIcon },
   { to: "/teacher/evaluate", label: "Evaluate", icon: CheckCircleIcon },
   { to: "/teacher/stats", label: "Stats", icon: ChartIcon },
+  { to: "/teacher/live-class", label: "Live Class", icon: VideoIcon },
   { to: "/teacher/profile", label: "Profile", icon: UsersIcon },
 ];
 
@@ -40,6 +41,7 @@ const PAGE_TITLES = [
   ["/teacher/stats", "Stats"],
   ["/teacher/profile", "Profile"],
   ["/teacher/dashboard", "Dashboard"],
+  ["/teacher/live-class", "Live Class"],
 ];
 
 function navLinkClass({ isActive }) {

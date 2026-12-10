@@ -1,0 +1,52 @@
+// Pure date helper for live class lists (no Supabase import, so the dev demo can use it).
+// "Live now" / "Starts in 25 min" / "Tomorrow, 5:00 PM".
+export function whenLabel(session, now = new Date()) {
+  if (session?.status === "live") return "Live now";
+  const start = new Date(session?.scheduled_start);
+  if (Number.isNaN(start.getTime())) return "";
+  const minutes = Math.round((start - now) / 60000);
+  if (minutes <= 0) return "Starting soon";
+  if (minutes < 60) return `Starts in ${minutes} min`;
+  const time = start.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const sameDay = start.toDateString() === now.toDateString();
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+  if (sameDay) return `Today, ${time}`;
+  if (start.toDateString() === tomorrow.toDateString()) return `Tomorrow, ${time}`;
+  return `${start.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${time}`;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+// Live classes first, then the soonest ones in the next 7 days; at most `limit`.
+export function pickReminders(upcoming = [], now = new Date(), limit = 3) {
+  const soon = upcoming.filter((s) => s.status === "live" || (new Date(s.scheduled_start) - now < 7 * DAY && new Date(s.scheduled_end) > now));
+  return soon.sort((a, b) => (a.status === "live") === (b.status === "live")
+    ? new Date(a.scheduled_start) - new Date(b.scheduled_start)
+    : a.status === "live" ? -1 : 1).slice(0, limit);
+}
+
+
+// Form helpers shared by the teacher and admin schedule / edit forms.
+export const DURATIONS = [30, 45, 60, 90, 120, 180];
+export const durationMinutes = (s) => Math.max(0, Math.round((new Date(s?.scheduled_end) - new Date(s?.scheduled_start)) / 60000)) || 60;
+// ISO time -> value for <input type="datetime-local"> (local time, no seconds).
+export function toLocalInput(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+// What to send for an edit: only the fields that changed (a live class can't move its start or course).
+export function classChanges(session, form) {
+  const out = {};
+  const title = form.title.trim();
+  if (title !== session.title) out.title = title;
+  const description = (form.description || "").trim();
+  if (description !== (session.description || "")) out.description = description;
+  if (session.status !== "live") {
+    if (form.course_id && form.course_id !== session.course_id) out.course_id = form.course_id;
+    if (form.scheduled_start && form.scheduled_start !== toLocalInput(session.scheduled_start)) out.scheduled_start = new Date(form.scheduled_start).toISOString();
+  }
+  if (Number(form.duration_minutes) !== durationMinutes(session)) out.duration_minutes = Number(form.duration_minutes);
+  return out;
+}

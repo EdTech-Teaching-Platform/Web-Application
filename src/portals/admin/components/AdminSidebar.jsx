@@ -24,6 +24,9 @@ import {
   IconBook,
   IconLayers,
   IconPercent,
+  IconVideo,
+  IconBroadcast,
+  IconCalendarPlus,
 } from "./icons";
 import { useLogoutConfirm } from "../../../components/common/LogoutConfirm";
 import brandLogo from "../../../assets/brand-logo.png";
@@ -56,6 +59,15 @@ const NAV_SECTIONS = [
       { to: "/admin/regionalheads", label: "Manage Regional Heads", icon: IconGlobe, hidden: true },
       { to: "/admin/courseapproval", label: "Course Management", icon: IconCourse, hidden: true },
       { to: "/admin/discounts", label: "Discount Management", icon: IconPercent },
+    ],
+  },
+  {
+    heading: "Live Classes",
+    items: [
+      { to: "/admin/liveclasses", label: "Classes Overview", icon: IconVideo, end: true },
+      { to: "/admin/liveclasses/live", label: "Live Now", icon: IconBroadcast },
+      { to: "/admin/liveclasses/past", label: "Past Classes", icon: IconHistory },
+      { to: "/admin/liveclasses/schedule", label: "Schedule a Class", icon: IconCalendarPlus },
     ],
   },
   {

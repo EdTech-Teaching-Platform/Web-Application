@@ -115,7 +115,8 @@ describe("SEC-02 security headers (vercel.json)", () => {
     expect(all["Strict-Transport-Security"]).toMatch(/max-age=\d{7,}/);
     expect(all["Content-Security-Policy"]).toMatch(/frame-ancestors 'none'/);
     expect(all["Permissions-Policy"]).toContain("camera=(self)");   // the answer-sheet camera, this site only (QA 22 Nov)
-    expect(all["Permissions-Policy"]).toContain("microphone=()");
+    expect(all["Permissions-Policy"]).toContain("microphone=(self)");   // 100ms live class, this site only
+    expect(all["Permissions-Policy"]).toContain("display-capture=(self)"); // teacher screen share in the live class
     expect(all["Content-Security-Policy-Report-Only"]).toMatch(/default-src 'self'/);
   });
   it("routes: the auth / proxy functions, server-rendered public pages, then the SPA shell for the rest", () => {

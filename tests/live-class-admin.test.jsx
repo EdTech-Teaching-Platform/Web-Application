@@ -1,0 +1,276 @@
+/** @vitest-environment jsdom */
+import React from "react";
+globalThis.React = React;
+import "@testing-library/jest-dom/vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { AdminLiveClassesView } from "../src/portals/admin/pages/LiveClasses";
+import { run, seed } from "../src/services/liveClassLocalDemo";
+import { LIVE_CLASS_LOCAL_DEMO } from "../src/services/liveClassApi";
+import { classChanges, toLocalInput } from "../src/services/liveClassTime";
+import { TeacherLiveClassesView } from "../src/components/liveclass/LiveClassLists";
+
+vi.mock("../src/services/supabaseClient", () => ({ supabase: { functions: { invoke: vi.fn() } } }));
+vi.mock("../src/hooks/useAuth", () => ({ useAuth: () => ({ user: { name: "Admin" } }) }));
+
+afterEach(cleanup);
+
+const now = new Date("2026-12-06T10:00:00Z");
+const row = (id, title, status, extra = {}) => ({
+  id, title, status, course_id: "c1", course_title: "Class 10 Mathematics", educator_name: "Ms. Priya Sharma",
+  scheduled_start: "2026-12-06T11:00:00Z", scheduled_end: "2026-12-06T12:00:00Z", attendee_count: 0, ...extra,
+});
+
+describe("admin live classes page", () => {
+  const props = () => ({
+    courses: [{ id: "c1", title: "Class 10 Mathematics", educator_id: "t1", educator_name: "Ms. Priya Sharma" }],
+    upcoming: [row("s1", "Quadratic equations", "live", { attendee_count: 12 }), row("s2", "Light", "scheduled")],
+    past: [row("s3", "Polynomials", "ended", { attendee_count: 30 }), row("s4", "Moved class", "cancelled")],
+    now, onRetry: vi.fn(), onSchedule: vi.fn().mockResolvedValue(), onCancel: vi.fn().mockResolvedValue(), onEnd: vi.fn().mockResolvedValue(),
+    onUpdate: vi.fn().mockResolvedValue(), onDelete: vi.fn().mockResolvedValue(), onJoin: vi.fn(),
+  });
+
+  it("shows the right actions for each status", () => {
+    render(<AdminLiveClassesView {...props()} tab="all" />);
+    expect(screen.getByRole("button", { name: "Join Quadratic equations" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Quadratic equations" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete Quadratic equations" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Light" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Moved class" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete Polynomials" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit Polynomials" })).not.toBeInTheDocument();
+  });
+
+  it("joins a live class from the live banner and the table", () => {
+    const p = props();
+    render(<AdminLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+    fireEvent.click(screen.getByRole("button", { name: "Join Quadratic equations" }));
+    expect(p.onJoin).toHaveBeenCalledTimes(2);
+    expect(p.onJoin).toHaveBeenCalledWith(p.upcoming[0]);
+  });
+
+  it("the Live now tab lists only live classes", () => {
+    render(<AdminLiveClassesView {...props()} tab="live" />);
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Quadratic equations")).toBeInTheDocument();
+    expect(within(table).queryByText("Light")).not.toBeInTheDocument();
+  });
+
+  it("edits a scheduled class and sends only what changed", async () => {
+    const p = props();
+    render(<AdminLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Light" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Light");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Light and optics" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Duration" }), { target: { value: "90" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(p.onUpdate).toHaveBeenCalledWith(p.upcoming[1], { title: "Light and optics", duration_minutes: 90 }));
+  });
+
+  it("locks course and start time when editing a live class", () => {
+    render(<AdminLiveClassesView {...props()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Quadratic equations" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/only the title, description and duration/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Starts at")).toBeDisabled();
+    expect(within(dialog).getByRole("combobox", { name: "Course" })).toBeDisabled();
+  });
+
+  it("deletes a class after confirming and shows the server's reason when it can't", async () => {
+    const p = props();
+    p.onDelete.mockRejectedValueOnce(new Error("This class has activity linked to it"));
+    render(<AdminLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Light" }));
+    expect(screen.getByText("Delete this class?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete class" }));
+    expect(await screen.findByText(/activity linked/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete class" }));
+    await waitFor(() => expect(p.onDelete).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText("Delete this class?")).not.toBeInTheDocument());
+  });
+
+  it("opens the schedule form straight away from the Schedule a Class link", () => {
+    render(<AdminLiveClassesView {...props()} scheduleOpen />);
+    expect(screen.getByRole("dialog", { name: "Schedule a live class" })).toBeInTheDocument();
+  });
+
+  it("shows stats and the upcoming classes with teacher and status", () => {
+    render(<AdminLiveClassesView {...props()} />);
+    expect(screen.getByRole("heading", { name: "Live Classes" })).toBeInTheDocument();
+    expect(screen.getByText("Live now", { selector: ".ul-lc-stat span" }).nextSibling).toHaveTextContent("1");
+    expect(screen.getByText("Classes held").nextSibling).toHaveTextContent("1");
+    expect(screen.getByText("Student attendances").nextSibling).toHaveTextContent("30");
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Quadratic equations")).toBeInTheDocument();
+    expect(within(table).getByText("Light")).toBeInTheDocument();
+    expect(within(table).queryByText("Polynomials")).not.toBeInTheDocument();
+    expect(within(table).getAllByText("Ms. Priya Sharma")).toHaveLength(2);
+  });
+
+  it("ends a live class after confirming", async () => {
+    const p = props();
+    render(<AdminLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "End class" }));
+    expect(screen.getByText("End this class for everyone?")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "End class" }).at(-1));
+    await waitFor(() => expect(p.onEnd).toHaveBeenCalledWith(p.upcoming[0]));
+  });
+
+  it("cancels a scheduled class after confirming", async () => {
+    const p = props();
+    render(<AdminLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel class" }));
+    await waitFor(() => expect(p.onCancel).toHaveBeenCalledWith(p.upcoming[1]));
+  });
+
+  it("lists past classes and filters by search", () => {
+    render(<AdminLiveClassesView {...props()} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Past" }));
+    expect(screen.getByText("Polynomials")).toBeInTheDocument();
+    expect(screen.getByText("Cancelled", { selector: ".ul-lc-pill" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search live classes"), { target: { value: "moved" } });
+    expect(screen.queryByText("Polynomials")).not.toBeInTheDocument();
+    expect(screen.getByText("Moved class")).toBeInTheDocument();
+  });
+
+  it("schedules a class for a course", async () => {
+    const p = props();
+    render(<AdminLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Schedule class" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Choose a course");
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Course" }), { target: { value: "c1" } });
+    expect(within(dialog).getByText(/Taught by Ms. Priya Sharma/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Revision class" } });
+    fireEvent.change(within(dialog).getByLabelText("Starts at"), { target: { value: "2026-12-07T10:00" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Schedule class" }));
+    await waitFor(() => expect(p.onSchedule).toHaveBeenCalledWith(expect.objectContaining({ course_id: "c1", title: "Revision class", duration_minutes: 60 })));
+  });
+
+  it("shows the error with a retry", () => {
+    const p = props();
+    render(<AdminLiveClassesView {...p} upcoming={[]} past={[]} error="Admins only" />);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(p.onRetry).toHaveBeenCalled();
+  });
+});
+
+describe("live class local demo mode", () => {
+  let db;
+  const handle = async (action, body) => run(db, action, body);
+  beforeEach(() => { db = seed(); });
+
+  it("is off unless the flag is set", () => {
+    expect(LIVE_CLASS_LOCAL_DEMO).toBe(false);
+  });
+
+  it("walks a class through schedule, start, attend and end", async () => {
+    const before = await handle("list", { portal: "admin" });
+    expect(before.courses.length).toBeGreaterThan(0);
+    const course = before.courses[0];
+    const { session } = await handle("schedule", { course_id: course.id, title: "Test class", scheduled_start: new Date(Date.now() + 60000).toISOString(), duration_minutes: 30 });
+
+    await expect(handle("join", { session_id: session.id, portal: "student" })).rejects.toThrow(/hasn't started/);
+    const teacherJoin = await handle("join", { session_id: session.id, portal: "teacher" });
+    expect(teacherJoin).toMatchObject({ demo: true, role: "teacher" });
+    expect(await handle("join", { session_id: session.id, portal: "student" })).toMatchObject({ demo: true, role: "student" });
+
+    await handle("end", { session_id: session.id });
+    const student = await handle("list", { portal: "student" });
+    expect(student.upcoming.find((s) => s.id === session.id)).toBeUndefined();
+    expect(student.mine.find((s) => s.id === session.id)).toMatchObject({ status: "ended", course_title: course.title });
+    const admin = await handle("list", { portal: "admin" });
+    expect(admin.past.find((s) => s.id === session.id).attendee_count).toBeGreaterThan(0);
+  });
+
+  it("edits a class: everything while scheduled, not the start once live", async () => {
+    const { upcoming } = await handle("list", { portal: "admin" });
+    const live = upcoming.find((s) => s.status === "live");
+    const scheduled = upcoming.find((s) => s.status === "scheduled");
+    const start = new Date(Date.now() + 3 * 3600000).toISOString();
+    const { session } = await handle("update", { session_id: scheduled.id, title: "Renamed", scheduled_start: start, duration_minutes: 90, course_id: "demo-c3" });
+    expect(session).toMatchObject({ title: "Renamed", scheduled_start: start, course_id: "demo-c3", educator_id: "demo-t2", course_title: "Class 12 Physics" });
+    expect(new Date(session.scheduled_end) - new Date(start)).toBe(90 * 60000);
+    await expect(handle("update", { session_id: live.id, scheduled_start: start })).rejects.toThrow(/already live/);
+    expect((await handle("update", { session_id: live.id, duration_minutes: 120 })).session.title).toBe(live.title);
+    await expect(handle("update", { session_id: "demo-s5", title: "Nope" })).rejects.toThrow(/finished/);
+  });
+
+  it("deletes only classes that never ran", async () => {
+    await expect(handle("delete", { session_id: "demo-s1" })).rejects.toThrow(/End it first/);
+    await expect(handle("delete", { session_id: "demo-s5" })).rejects.toThrow(/already taken place/);
+    await handle("delete", { session_id: "demo-s2" });
+    await handle("delete", { session_id: "demo-s7" });
+    const { upcoming, past } = await handle("list", { portal: "admin" });
+    expect([...upcoming, ...past].map((s) => s.id)).not.toEqual(expect.arrayContaining(["demo-s2"]));
+    expect(past.find((s) => s.id === "demo-s7")).toBeUndefined();
+  });
+
+  it("lets an admin join only a live class", async () => {
+    await expect(handle("join", { session_id: "demo-s2", portal: "admin" })).rejects.toThrow(/once the teacher goes live/);
+    expect(await handle("join", { session_id: "demo-s1", portal: "admin" })).toMatchObject({ demo: true, role: "admin" });
+  });
+
+  it("only cancels classes that haven't started", async () => {
+    const { upcoming } = await handle("list", { portal: "admin" });
+    const live = upcoming.find((s) => s.status === "live");
+    const scheduled = upcoming.find((s) => s.status === "scheduled");
+    await expect(handle("cancel", { session_id: live.id })).rejects.toThrow(/End it instead/);
+    await handle("cancel", { session_id: scheduled.id });
+    const after = await handle("list", { portal: "admin" });
+    expect(after.past.find((s) => s.id === scheduled.id).status).toBe("cancelled");
+  });
+});
+
+describe("edit helpers", () => {
+  const session = { status: "scheduled", course_id: "c1", title: "Light", description: null, scheduled_start: "2026-12-06T11:00:00Z", scheduled_end: "2026-12-06T12:00:00Z" };
+  const form = (extra = {}) => ({ course_id: "c1", title: "Light", description: "", scheduled_start: toLocalInput(session.scheduled_start), duration_minutes: 60, ...extra });
+
+  it("sends nothing when nothing changed", () => {
+    expect(classChanges(session, form())).toEqual({});
+  });
+  it("sends only the changed fields, and never start or course for a live class", () => {
+    expect(classChanges(session, form({ title: " New ", course_id: "c2" }))).toEqual({ title: "New", course_id: "c2" });
+    expect(classChanges({ ...session, status: "live" }, form({ course_id: "c2", scheduled_start: "2026-12-08T10:00", duration_minutes: 90 }))).toEqual({ duration_minutes: 90 });
+  });
+});
+
+describe("teacher live classes: edit, cancel, delete", () => {
+  const teacherProps = () => ({
+    courses: [{ id: "c1", title: "Class 10 Mathematics" }],
+    upcoming: [row("s1", "Quadratic equations", "live", { course_id: "c1" }), row("s2", "Light", "scheduled", { course_id: "c1" })],
+    past: [row("s3", "Polynomials", "ended"), row("s4", "Moved class", "cancelled")],
+    now, onSchedule: vi.fn(), onStart: vi.fn(), onUpdate: vi.fn().mockResolvedValue(), onCancel: vi.fn().mockResolvedValue(), onDelete: vi.fn().mockResolvedValue(),
+  });
+
+  it("offers edit on upcoming classes, cancel / delete only before the class starts", () => {
+    render(<TeacherLiveClassesView {...teacherProps()} />);
+    expect(screen.getByRole("button", { name: "Edit Quadratic equations" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete Quadratic equations" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel Light" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete Moved class" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete Polynomials" })).not.toBeInTheDocument();
+  });
+
+  it("edits a class", async () => {
+    const p = teacherProps();
+    render(<TeacherLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit Light" }));
+    const dialog = screen.getByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Light: lenses" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(p.onUpdate).toHaveBeenCalledWith(p.upcoming[1], { title: "Light: lenses" }));
+  });
+
+  it("deletes a cancelled class after confirming", async () => {
+    const p = teacherProps();
+    render(<TeacherLiveClassesView {...p} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete Moved class" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete class" }));
+    await waitFor(() => expect(p.onDelete).toHaveBeenCalledWith(p.past[1]));
+  });
+});

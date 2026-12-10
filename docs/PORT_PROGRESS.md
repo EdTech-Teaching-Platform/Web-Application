@@ -3736,3 +3736,16 @@ backslash.
 - **Founders (30 Nov):** compacted to fit one screen: square portraits on lg, tighter spacing, header merged (name; role · subtitle; focus tag beside LinkedIn), smaller padding/bio/chips.
 - **Founders (30 Nov):** declutter pass: removed focus chip from panel header, stats as open hairline strip, medium-weight highlights, lighter expertise tags without divider.
 - **Founders (30 Nov):** 4th founder renamed Muhammad Ahmad, 5th renamed Rehan (placeholder bios/photos unchanged).
+
+## Live class on 100ms (2026-12-05, local only)
+
+Frontend only, no database or edge-function changes. `/teacher/live-class` and
+`/student/live-class` join a 100ms room by room code (local `.env` codes for now).
+New dependency `@100mslive/hms-video-store`. `vercel.json` Permissions-Policy now allows
+microphone and display-capture for this site. Details, files and open items (server-side
+tokens, link to `live_sessions`, attendance) in `docs/LIVE_CLASS_100MS.md`.
+- 2026-12-05: dev-only live class demo page (`/dev/live-class-demo.html`, simulated classmates, no 100ms or Supabase). See docs/LIVE_CLASS_100MS.md.
+- 2026-12-05: live classes reworked: students watch + chat only; Meet-style full-screen meeting; student dashboard reminders; Upcoming / My live classes; teacher scheduling. Edge functions `live-class` and `hms-webhook` (written, NOT deployed; use existing live_sessions / session_participants / enrollments, no migration). Recordings left out for now (no storage chosen). Modal now portals to the last [data-modal-root]. See docs/LIVE_CLASS_100MS.md.
+- 2026-12-06: live class local demo mode (`VITE_LIVE_CLASS_LOCAL_DEMO=true`, dev only, `src/services/liveClassLocalDemo.js`) so the real student/teacher pages work on localhost without the function. Admin Live Classes page (`/admin/liveclasses`) and admin actions in `live-class` (`cancel` is new) built, then put on hold. Nothing deployed. See docs/LIVE_CLASS_100MS.md.
+- 2026-12-09: live class in-class features on 100ms: raise hand, emoji reactions, polls and quizzes, device settings, be right back (ClassExtras.jsx, services/hms/classExtras.js). Local testing uses 100ms room codes in .env (LS template: broadcaster = teacher, viewer-realtime = student). See docs/LIVE_CLASS_100MS.md.
+- 2026-12-09: admin Live Classes back on, as its own sidebar section (Classes Overview, Live Now, Past Classes, Schedule a Class). Admins can schedule, edit, cancel, delete (never-run classes only), join (teacher role, camera/mic off, attendance 'observer') and end classes. Teachers can edit / cancel / delete their own. `live-class` function: new `update` and `delete` actions, admin join. Local demo store supports the same. NOT deployed. See docs/LIVE_CLASS_100MS.md.

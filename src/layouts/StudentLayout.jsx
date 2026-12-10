@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import Navbar from "../components/common/Navbar";
-import { BookOpenIcon, ClockIcon, CompassIcon, FileTextIcon, HomeIcon, UsersIcon } from "../components/ui/icons";
+import { BookOpenIcon, ClockIcon, CompassIcon, FileTextIcon, HomeIcon, UsersIcon, VideoIcon } from "../components/ui/icons";
 import { useAuth } from "../hooks/useAuth";
 import { useSignOut } from "../hooks/useSignOut";
 import ErrorBoundary from "../components/common/ErrorBoundary";
@@ -21,6 +21,7 @@ const navEntries = [
   { href: "/student/test-series", label: "Test Series", icon: CompassIcon },
   { href: "/student/my-tests", label: "My Tests", icon: FileTextIcon },
   { href: "/student/history", label: "History", icon: ClockIcon, alsoActive: ["/student/report"] },
+  { href: "/student/live-class", label: "Live Class", icon: VideoIcon },
   { href: "/student/account", label: "Account", icon: UsersIcon },
 ];
 

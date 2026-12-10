@@ -51,6 +51,9 @@ export default function Modal({ open, onClose, title, children, footer, maxWidth
   // The student portal marks its root with data-modal-root. Rendering the dialog
   // there (it keeps that portal's theme variables) lifts it above the floating
   // navbar and bottom bar, which sit in a higher stacking layer than the page.
-  const host = typeof document !== "undefined" ? document.querySelector("[data-modal-root]") : null;
+  // The last root wins: a full-screen layer opened later (the live class
+  // meeting) marks itself too, so its dialogs open above it.
+  const roots = typeof document !== "undefined" ? document.querySelectorAll("[data-modal-root]") : [];
+  const host = roots.length ? roots[roots.length - 1] : null;
   return host ? createPortal(dialog, host) : dialog;
 }
