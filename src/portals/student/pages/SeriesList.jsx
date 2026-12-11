@@ -70,23 +70,24 @@ function CatalogCard({ series, index = 0, onOpen, actionLabel, onAction, actionD
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onOpen(e); }}
       className="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-(--lp-line) shadow-[0_1px_2px_rgb(15_17_21/0.04)] transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-18px_rgb(15_17_21/0.28)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--lp-blue-deep)"
     >
-      <div className={`relative h-28 w-full overflow-hidden ${TINTS[index % TINTS.length]}`}>
+      <div className={`relative h-32 w-full overflow-hidden ${TINTS[index % TINTS.length]}`}>
         <BookOpenIcon className="pointer-events-none absolute -bottom-5 right-4 h-24 w-24 opacity-[0.12]" aria-hidden="true" />
         {series.cover_path && <AssetImage path={series.cover_path} alt="" fallback={null} className="absolute inset-0 h-full w-full object-cover" />}
-        {badge && (
-          <span className="absolute left-4 top-4 max-w-[70%] truncate rounded-full bg-white px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-(--lp-ink) shadow-sm">
-            {badge}
-          </span>
-        )}
-        {enrolled && (
-          <span className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-success shadow-sm">
-            <CheckIcon className="h-3 w-3" aria-hidden="true" />
-            Enrolled
-          </span>
-        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-5">
+        {/* Exam label and enrolled status sit under the cover, not on it, so the artwork stays clear. */}
+        {(badge || enrolled) && (
+          <div className="flex min-h-[1.5rem] items-center justify-between gap-3">
+            {badge ? <p className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-(--lp-muted)">{badge}</p> : <span />}
+            {enrolled && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-[11px] font-semibold text-success">
+                <CheckIcon className="h-3 w-3" aria-hidden="true" />
+                Enrolled
+              </span>
+            )}
+          </div>
+        )}
         <div className="space-y-1">
           <h3 className="line-clamp-2 font-display text-[17px] font-semibold leading-snug tracking-tight text-(--lp-ink) sm:min-h-[2.8rem]">{series.title}</h3>
           {series.subject && <p className="line-clamp-1 text-sm font-medium text-text/70">{series.subject}</p>}
