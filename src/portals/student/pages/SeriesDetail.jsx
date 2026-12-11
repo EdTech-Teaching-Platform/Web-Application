@@ -15,7 +15,7 @@ import { isNotAvailable, isPaymentRequired, isNotFound } from "../services/stude
 import LoginPrompt from "../../../public/components/LoginPrompt";
 import { ATTEMPT_STATUS, formatDate, formatMinutes, formatPercent, priceLabel } from "../utils/format";
 import { MyFeedbackList } from "../components/FeedbackForm";
-import { SeriesBanner } from "../components/TestImages";
+import AssetImage from "../../../components/common/AssetImage";
 import RichTextBlock from "../../../components/common/RichTextBlock";
 import { richTextToPlain } from "../../../utils/richText";
 
@@ -195,23 +195,28 @@ export default function SeriesDetail({ publicMode = false, from = "browse" }) {
     <div className={`${WIDE} pb-12`}>
       <Link to={backTo} className={BACK_LINK}>{back.label}</Link>
 
-      <SeriesBanner path={series.cover_path} className="rounded-2xl" />
-
-      <header className={`${SURFACE} flex flex-col gap-5 p-5 sm:p-8 md:flex-row md:items-center md:justify-between md:gap-8`}>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-(--lp-muted)">{eyebrow}</p>
-          <h1 className="mt-2 break-words font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-(--lp-ink) sm:text-[2.25rem]">{series.title}</h1>
-          {summary && <SeriesSummary text={summary} />}
-        </div>
-        <div className="shrink-0">
-          {enrolled ? (
-            <span className="inline-flex items-center gap-2 rounded-full bg-success/10 px-5 py-2.5 text-sm font-semibold text-success ring-1 ring-success/20">Enrolled</span>
-          ) : (
-            <button type="button" onClick={enroll} disabled={enrolling}
-              className={`inline-flex items-center justify-center gap-2 rounded-full bg-(--lp-ink) px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-(--lp-blue-deep) disabled:opacity-60 ${FOCUS}`}>
-              {enrolling ? "Enrolling…" : series.is_free ? "Enrol free" : `Enrol · ${priceLabel(series)}`}
-            </button>
-          )}
+      <header className={`${SURFACE} grid gap-6 p-5 sm:p-8 ${series.cover_path ? "lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-center lg:gap-10" : "md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-8"}`}>
+        {series.cover_path && (
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-(--lp-grey) ring-1 ring-(--lp-line) lg:order-2">
+            <AssetImage path={series.cover_path} alt="" fallback={null} className="absolute inset-0 h-full w-full object-cover" />
+          </div>
+        )}
+        <div className="flex min-w-0 flex-col items-start gap-6 lg:order-1">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-(--lp-muted)">{eyebrow}</p>
+            <h1 className="mt-2 break-words font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-(--lp-ink) sm:text-[2.25rem]">{series.title}</h1>
+            {summary && <SeriesSummary text={summary} />}
+          </div>
+          <div className="shrink-0">
+            {enrolled ? (
+              <span className="inline-flex items-center gap-2 rounded-full bg-success/10 px-5 py-2.5 text-sm font-semibold text-success ring-1 ring-success/20">Enrolled</span>
+            ) : (
+              <button type="button" onClick={enroll} disabled={enrolling}
+                className={`inline-flex items-center justify-center gap-2 rounded-full bg-(--lp-ink) px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-(--lp-blue-deep) disabled:opacity-60 ${FOCUS}`}>
+                {enrolling ? "Enrolling…" : series.is_free ? "Enrol free" : `Enrol · ${priceLabel(series)}`}
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
