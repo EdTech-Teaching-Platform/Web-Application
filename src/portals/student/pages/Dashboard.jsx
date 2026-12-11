@@ -261,16 +261,18 @@ function RecommendedItem({ series, index = 0, actionLabel, onOpen, onAction }) {
       className={`group flex cursor-pointer items-start gap-3.5 px-4 py-4 transition-colors duration-150 hover:bg-(--lp-grey)/70 sm:px-5 ${FOCUS} focus-visible:-outline-offset-2`}
     >
       {(() => {
-        const iconTile = (
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tintFor(index)}`} aria-hidden="true">
-            <BookOpenIcon className="h-[18px] w-[18px]" />
+        // Every row gets the same media slot, so titles line up whether or not
+        // the series has a cover. No cover: the tinted icon fills the same slot.
+        const iconSlot = (
+          <span className={`grid h-full w-full place-items-center ${tintFor(index)}`}>
+            <BookOpenIcon className="h-5 w-5" />
           </span>
         );
-        // A series with a cover shows it; one without keeps the icon tile.
-        if (!series.cover_path) return iconTile;
         return (
           <span className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-(--lp-grey) ring-1 ring-(--lp-line)" aria-hidden="true">
-            <AssetImage path={series.cover_path} alt="" fallback={iconTile} className="absolute inset-0 h-full w-full object-cover" />
+            {series.cover_path
+              ? <AssetImage path={series.cover_path} alt="" fallback={iconSlot} className="absolute inset-0 h-full w-full object-cover" />
+              : iconSlot}
           </span>
         );
       })()}
