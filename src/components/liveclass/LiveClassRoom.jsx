@@ -98,9 +98,9 @@ function Setup({ portal, sessionId, initialCode, user, onJoined }) {
 
   return (
     <div className="mx-auto max-w-xl px-4 py-10 sm:px-6">
-      <div className="rounded-3xl bg-white p-6 shadow-sm sm:p-8">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><VideoIcon /></span>
-        <h1 className="mt-4 font-display text-2xl font-bold text-text">{isTeacher ? "Start your live class" : isAdmin ? "Join as admin" : "Join live class"}</h1>
+      <div className="rounded-2xl bg-white p-6 ring-1 ring-(--lp-line) shadow-[0_1px_2px_rgb(15_17_21/0.04)] sm:p-8">
+        <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-(--lp-blue-soft) text-(--lp-blue-deep)"><VideoIcon /></span>
+        <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight text-(--lp-ink)">{isTeacher ? "Start your live class" : isAdmin ? "Join as admin" : "Join live class"}</h1>
         <p className="mt-2 text-sm leading-6 text-text/60">
           {isAdmin
             ? "You'll join with the teacher's controls: see everyone, lower hands, run polls and end the class. Your camera and microphone start off; turn them on only if you want to speak."
@@ -299,8 +299,8 @@ function Ended({ portal, outcome, onRejoin }) {
   const [title, body] = messages[outcome?.reason] || messages.left;
   return (
     <div className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">
-      <div className="rounded-3xl bg-white p-8 shadow-sm">
-        <h1 className="font-display text-2xl font-bold text-text">{title}</h1>
+      <div className="rounded-2xl bg-white p-8 ring-1 ring-(--lp-line) shadow-[0_1px_2px_rgb(15_17_21/0.04)]">
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-(--lp-ink)">{title}</h1>
         <p className="mt-2 text-sm text-text/60">{outcome?.message || body}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Link to={listPathFor(portal)} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white">Back to live classes</Link>

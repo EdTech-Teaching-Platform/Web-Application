@@ -71,40 +71,113 @@ function Status({ loading, error, onRetry }) {
   return null;
 }
 
+// ---- Student view -------------------------------------------------------
+// Same look as the student Dashboard / Test series / My tests pages: white
+// header card, hairline-bordered cards, quiet tinted icon tiles, pill buttons.
+// Presentation only: data, tabs, join and eligibility handling are unchanged.
+const S_PAGE = "mx-auto w-full max-w-7xl space-y-6 px-4 py-4 pb-12 sm:space-y-8 sm:px-6 sm:py-6 lg:px-8";
+const S_SURFACE = "rounded-2xl bg-white ring-1 ring-(--lp-line) shadow-[0_1px_2px_rgb(15_17_21/0.04)]";
+const S_FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--lp-blue-deep)";
+const S_TINTS = [
+  "bg-(--lp-blue-soft) text-(--lp-blue-deep)",
+  "bg-(--lp-yellow-soft) text-(--lp-ink)",
+  "bg-(--lp-grey) text-(--lp-ink)",
+];
+
+function StudentChip({ live, children }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${live ? "bg-danger text-white" : "bg-(--lp-blue-soft) text-(--lp-blue-deep)"}`}>
+      {live && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" aria-hidden="true" />}{children}
+    </span>
+  );
+}
+
+function StudentEmpty({ title, body }) {
+  return (
+    <div className={`${S_SURFACE} flex flex-col items-center px-6 py-14 text-center`}>
+      <span className="grid h-16 w-16 place-items-center rounded-full bg-(--lp-blue-soft) text-(--lp-blue-deep)" aria-hidden="true"><VideoIcon className="h-7 w-7" /></span>
+      <p className="mt-5 font-display text-lg font-semibold text-(--lp-ink)">{title}</p>
+      <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-(--lp-muted)">{body}</p>
+    </div>
+  );
+}
+
+function StudentStatus({ loading, error, onRetry }) {
+  if (loading) {
+    return (
+      <div role="status" aria-live="polite" className="flex items-center justify-center gap-3 py-10 text-sm font-semibold text-(--lp-muted)">
+        <span className="flex items-center gap-1.5" aria-hidden="true">
+          {[0, 1, 2].map((i) => <span key={i} className="h-2.5 w-2.5 rounded-full bg-(--lp-blue) motion-safe:animate-pulse" style={{ animationDelay: `${i * 180}ms` }} />)}
+        </span>
+        Loading live classes…
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div role="alert" className="rounded-2xl bg-danger/10 px-5 py-4 text-sm text-danger ring-1 ring-danger/15">
+        {error} {onRetry && <button type="button" className={`ml-2 rounded font-semibold underline ${S_FOCUS}`} onClick={onRetry}>Try again</button>}
+      </div>
+    );
+  }
+  return null;
+}
+
+function StudentClassCard({ session, meta, right, index }) {
+  return (
+    <li className={`flex flex-col gap-4 p-4 transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_14px_30px_-18px_rgb(15_17_21/0.28)] sm:flex-row sm:items-center sm:justify-between sm:p-5 ${S_SURFACE}`}>
+      <div className="flex min-w-0 items-start gap-3.5">
+        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${S_TINTS[index % S_TINTS.length]}`} aria-hidden="true"><VideoIcon className="h-5 w-5" /></span>
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-(--lp-muted)">{session.course_title || "Live class"}</p>
+          <p className="mt-0.5 truncate font-display text-[17px] font-semibold leading-snug tracking-tight text-(--lp-ink)">{session.title}</p>
+          <p className="mt-1 text-sm text-(--lp-muted)">{meta}</p>
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">{right}</div>
+    </li>
+  );
+}
+
 // Student: "Upcoming" (enrolled courses) and "My live classes" (classes they attended).
 export function StudentLiveClassesView({ upcoming = [], mine = [], loading, error, onRetry, onJoin, now = new Date(), initialTab = "upcoming" }) {
   const [tab, setTab] = useState(initialTab);
   const [blocked, setBlocked] = useState(null); // the class a student can't join
   const join = (s) => (s.eligible === false ? setBlocked(s) : onJoin(s));
-  const tabClass = (key) => `rounded-full px-4 py-2 text-sm font-semibold ${tab === key ? "bg-white text-text shadow-sm" : "text-text/60"}`;
+  const tabClass = (key) => `rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-150 ${S_FOCUS} ${tab === key ? "bg-(--lp-ink) text-white" : "text-(--lp-muted) hover:text-(--lp-ink)"}`;
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="font-display text-2xl font-bold text-text">Live classes</h1>
-      <p className="mt-1 text-sm text-text/55">Watch your teacher live and ask questions in the chat. Classes you attend are listed under My live classes.</p>
-      <div className="mt-6 inline-flex gap-1 rounded-full bg-text/5 p-1" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "upcoming"} className={tabClass("upcoming")} onClick={() => setTab("upcoming")}>Upcoming ({upcoming.length})</button>
-        <button type="button" role="tab" aria-selected={tab === "mine"} className={tabClass("mine")} onClick={() => setTab("mine")}>My live classes ({mine.length})</button>
-      </div>
-      <div className="mt-5">
-        <Status loading={loading} error={error} onRetry={onRetry} />
+    <div className={S_PAGE}>
+      <header className={`${S_SURFACE} flex flex-col gap-5 p-5 sm:p-8 md:flex-row md:items-center md:justify-between`}>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-(--lp-muted)">Learn live</p>
+          <h1 className="mt-2 font-display text-[1.75rem] font-semibold leading-tight tracking-tight text-(--lp-ink) sm:text-[2.25rem]">Live classes</h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-(--lp-muted) sm:text-[15px]">Watch your teacher live and ask questions in the chat. Classes you attend are listed under My live classes.</p>
+        </div>
+        <div className="inline-flex shrink-0 gap-1 self-start rounded-full bg-(--lp-grey) p-1 ring-1 ring-(--lp-line) md:self-auto" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "upcoming"} className={tabClass("upcoming")} onClick={() => setTab("upcoming")}>Upcoming ({upcoming.length})</button>
+          <button type="button" role="tab" aria-selected={tab === "mine"} className={tabClass("mine")} onClick={() => setTab("mine")}>My live classes ({mine.length})</button>
+        </div>
+      </header>
+      <div>
+        <StudentStatus loading={loading} error={error} onRetry={onRetry} />
         {!loading && !error && tab === "upcoming" && (upcoming.length === 0
-          ? <Empty title="No upcoming live classes" body="When a teacher of your courses schedules a class, it shows up here." />
-          : <ul className="space-y-3">{upcoming.map((s) => (
-            <ClassCard key={s.id} session={s}
+          ? <StudentEmpty title="No upcoming live classes" body="When a teacher of your courses schedules a class, it shows up here." />
+          : <ul className="space-y-3">{upcoming.map((s, i) => (
+            <StudentClassCard key={s.id} session={s} index={i}
               meta={`${dateTime(s.scheduled_start)} · ${minutesBetween(s.scheduled_start, s.scheduled_end)} min${s.course_grades?.length ? ` · For ${gradesLabel(s.course_grades)}` : ""}`}
               right={<>
-                {s.eligible === false && <span className="rounded-full bg-text/5 px-2.5 py-1 text-xs font-semibold text-text/60">Not for your class</span>}
+                {s.eligible === false && <span className="rounded-full bg-(--lp-grey) px-3 py-1 text-xs font-semibold text-(--lp-muted) ring-1 ring-(--lp-line)">Not for your class</span>}
                 {s.status === "live"
-                  ? <><Badge live>Live</Badge><Button onClick={() => join(s)}>Join class</Button></>
-                  : <Badge>{whenLabel(s, now)}</Badge>}
+                  ? <><StudentChip live>Live</StudentChip><button type="button" onClick={() => join(s)} className={`inline-flex items-center justify-center rounded-full bg-(--lp-ink) px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-(--lp-blue-deep) ${S_FOCUS}`}>Join class</button></>
+                  : <StudentChip>{whenLabel(s, now)}</StudentChip>}
               </>} />
           ))}</ul>)}
         {!loading && !error && tab === "mine" && (mine.length === 0
-          ? <Empty title="No live classes yet" body="Classes you join appear here." />
-          : <ul className="space-y-3">{mine.map((s) => (
-            <ClassCard key={s.id} session={s}
+          ? <StudentEmpty title="No live classes yet" body="Classes you join appear here." />
+          : <ul className="space-y-3">{mine.map((s, i) => (
+            <StudentClassCard key={s.id} session={s} index={i}
               meta={`Attended ${dateTime(s.attended_at || s.actual_start || s.scheduled_start)}`}
-              right={<span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Attended</span>} />
+              right={<span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Attended</span>} />
           ))}</ul>)}
       </div>
       <NotEligibleModal open={Boolean(blocked)} message={blocked?.not_eligible_message} onClose={() => setBlocked(null)} />
