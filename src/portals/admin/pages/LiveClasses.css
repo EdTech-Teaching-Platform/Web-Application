@@ -1,0 +1,41 @@
+/* Admin > Live Classes (LiveClasses.jsx) */
+.ul-lc-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 4px 0 20px;
+}
+@media (max-width: 900px) { .ul-lc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ul-lc-stat { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; }
+.ul-lc-stat span { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-text-muted, #6b7280); }
+.ul-lc-stat strong { font-size: 26px; font-weight: 700; color: var(--color-text, #0f1115); }
+.ul-lc-title { font-weight: 600; color: var(--color-text, #0f1115); }
+.ul-lc-sub { margin-top: 2px; font-size: 12px; color: var(--color-text-muted, #6b7280); }
+.ul-lc-hint { margin: -4px 0 0; font-size: 13px; color: var(--color-text-muted, #6b7280); }
+.ul-lc-actions { text-align: right; white-space: nowrap; }
+.ul-lc-actions .ul-btn + .ul-btn { margin-left: 6px; }
+.ul-lc-livebar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 0 0 16px; padding: 12px 16px; border-radius: 14px;
+  background: #fef3f2; border: 1px solid #fecdca;
+}
+.ul-lc-livebar__text { flex: 1; min-width: 180px; font-weight: 600; color: var(--color-text, #0f1115); }
+.ul-inst-field textarea {
+  width: 100%; resize: vertical; box-sizing: border-box;
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm, 10px);
+  padding: 9px 14px; font-size: 12.5px; font-family: inherit;
+  color: var(--color-text-primary); background: var(--color-bg); outline: none;
+}
+.ul-inst-field select:disabled, .ul-inst-field input:disabled { opacity: 0.6; cursor: not-allowed; }
+.ul-lc-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+}
+.ul-lc-pill.is-live { background: #ea4335; color: #fff; }
+.ul-lc-pill.is-scheduled { background: #e8f0fe; color: #1a56db; }
+.ul-lc-pill.is-ended { background: #ecfdf3; color: #067647; }
+.ul-lc-pill.is-cancelled { background: #f2f4f7; color: #667085; }
+.ul-lc-dot { width: 6px; height: 6px; border-radius: 999px; background: #fff; animation: ul-lc-pulse 1.2s ease-in-out infinite; }
+@keyframes ul-lc-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .ul-lc-dot { animation: none; } }

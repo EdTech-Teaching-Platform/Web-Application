@@ -39,10 +39,40 @@ function devApi(env) {
   }
 }
 
+// Dev only, with VITE_LIVE_CLASS_LOCAL_DEMO=true: keeps the live class sample
+// data (src/services/liveClassLocalDemo.js) in this dev server, so a student and
+// a teacher signed in in two windows share the same classes. In memory only.
+function liveClassDemo(env) {
+  return {
+    name: 'ul-live-class-demo',
+    apply: 'serve',
+    configureServer(server) {
+      if (env.VITE_LIVE_CLASS_LOCAL_DEMO !== 'true') return
+      let db = null
+      server.middlewares.use('/__live-class-demo', async (req, res) => {
+        const send = (status, data) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)) }
+        if (req.method !== 'POST') return send(405, { error: 'Use POST' })
+        try {
+          const chunks = []
+          let size = 0
+          for await (const chunk of req) { size += chunk.length; if (size > 20000) return send(413, { error: 'Too large' }); chunks.push(chunk) }
+          const { action, body } = JSON.parse(Buffer.concat(chunks).toString() || '{}')
+          const demo = await server.ssrLoadModule('/src/services/liveClassLocalDemo.js')
+          if (!db || action === 'reset') db = demo.seed()
+          if (action === 'reset') return send(200, { ok: true })
+          send(200, demo.run(db, String(action || ''), body || {}))
+        } catch (error) {
+          send(error.status || 400, { error: error.message || 'Demo error', ...(error.code ? { code: error.code } : {}) })
+        }
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [react(), tailwindcss(), devApi(env)],
+    plugins: [react(), tailwindcss(), devApi(env), liveClassDemo(env)],
   }
 })

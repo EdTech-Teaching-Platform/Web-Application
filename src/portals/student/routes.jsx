@@ -14,6 +14,8 @@ const Account = lazy(() => import("./pages/Account"));
 const ComingSoon = lazy(() => import("./pages/ComingSoon"));
 const StudentOnboarding = lazy(() => import("./pages/StudentOnboarding"));
 const Notifications = lazy(() => import("./pages/Notifications"));
+const LiveClassRoom = lazy(() => import("../../components/liveclass/LiveClassRoom"));
+const LiveClasses = lazy(() => import("../../components/liveclass/LiveClassPages").then((m) => ({ default: m.StudentLiveClasses })));
 import { homePathForUser } from "../../utils/roles";
 
 // The student portal is test series only for now. Course discovery (Explore,
@@ -60,7 +62,6 @@ const COMING_SOON = [
   ["calendar", "Calendar"],
   ["booksession", "Booking a session"],
   ["managebooking", "Bookings"],
-  ["liveclassjoin", "Live classes"],
   ["live-course", "Live classes"],
   ["liveclassrating", "Live classes"],
   ["recordings", "Recordings"],
@@ -74,7 +75,7 @@ const COMING_SOON = [
 
 // Old routes that now point at the test-series screens.
 const TO_LIST = [
-  "explore", "live-classes", "recorded-classes", "course/:courseId", "coursedetails", "my-learning",
+  "explore", "course/:courseId", "coursedetails", "my-learning",
   "recommended", "searchresults", "educatorprofile", "landing", "wishlist", "checkout", "paymentresult",
   "courseplayer", "resourceviewer", "assessments/test-series", "assessments/test-series/:assessmentId",
   "assessments/course-quizzes", "assessments/skill-assessments", "assessments/take/:assessmentId",
@@ -103,6 +104,13 @@ const studentRoutes = (
     {/* the real inbox (20261107090000): report resolutions and other notices */}
     <Route path="notifications" element={<Notifications />} />
     <Route path="profile" element={<Navigate to="/student/account" replace />} />
+    {/* live class on 100ms (components/liveclass, docs/LIVE_CLASS_100MS.md) */}
+    <Route path="live-class" element={<LiveClasses />} />
+    <Route path="live-class/join" element={<LiveClassRoom portal="student" />} />
+    <Route path="live-class/:sessionId" element={<LiveClassRoom portal="student" />} />
+    <Route path="liveclassjoin" element={<Navigate to="/student/live-class" replace />} />
+    <Route path="live-classes" element={<Navigate to="/student/live-class" replace />} />
+    <Route path="recorded-classes" element={<Navigate to="/student/live-class" replace />} />
     {TO_LIST.map((path) => <Route key={path} path={path} element={<ToSeriesList />} />)}
     {TO_HISTORY.map((path) => <Route key={path} path={path} element={<Navigate to="/student/history" replace />} />)}
     {COMING_SOON.map(([path, title]) => <Route key={path} path={path} element={<ComingSoon title={title} />} />)}

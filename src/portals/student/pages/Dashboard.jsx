@@ -30,6 +30,7 @@ import { useStudentData } from "../hooks/useStudentData";
 import { studentSeriesApi } from "../services/studentSeriesApi";
 import { attemptStatus, formatClock, formatMinutes, formatPercent, formatScore, formatSeconds, formatDate } from "../utils/format";
 import { attemptTarget } from "./History";
+import LiveClassReminders from "../../../components/liveclass/LiveClassReminders";
 
 // ---------------------------------------------------------------- shared bits
 
@@ -406,6 +407,9 @@ export default function Dashboard() {
       <Rise>
         <DashHeader firstName={firstName} stats={stats} navigate={navigate} />
       </Rise>
+
+      {/* "<topic> live class at <time>" reminders, Join when live (hidden when none). */}
+      <Rise delay={40}><LiveClassReminders /></Rise>
 
       <div className={`grid gap-8 ${hasRail ? "lg:grid-cols-[minmax(0,1fr)_21.5rem] lg:items-start" : ""}`}>
         <div className="min-w-0 space-y-8">

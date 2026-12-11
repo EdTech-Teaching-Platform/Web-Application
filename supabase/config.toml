@@ -30,3 +30,7 @@ verify_jwt = true
 verify_jwt = true
 [functions.admin-delete-student]
 verify_jwt = true
+[functions.live-class]
+verify_jwt = true
+[functions.hms-webhook]
+verify_jwt = false

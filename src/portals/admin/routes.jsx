@@ -30,6 +30,8 @@ const SupportTickets = lazy(() => import("./pages/SupportTickets"));
 const SecurityCenter = lazy(() => import("./pages/SecurityCenter"));
 const ChangePassword = lazy(() => import("./pages/ChangePassword"));
 const Notifications = lazy(() => import("./pages/Notifications"));
+const LiveClasses = lazy(() => import("./pages/LiveClasses"));
+const LiveClassRoom = lazy(() => import("../../components/liveclass/LiveClassRoom"));
 
 function SectionRedirect() {
   const { section } = useParams();
@@ -77,6 +79,13 @@ const adminRoutes = (
       <Route path="security" element={<SecurityCenter />} />
       <Route path="security/change-password" element={<ChangePassword />} />
       <Route path="notifications" element={<Notifications />} />
+      {/* Live Classes section (own sidebar group) */}
+      <Route path="liveclasses" element={<LiveClasses view="upcoming" />} />
+      <Route path="liveclasses/live" element={<LiveClasses view="live" />} />
+      <Route path="liveclasses/past" element={<LiveClasses view="past" />} />
+      <Route path="liveclasses/all" element={<LiveClasses view="all" />} />
+      <Route path="liveclasses/schedule" element={<LiveClasses view="schedule" />} />
+      <Route path="liveclasses/room/:sessionId" element={<LiveClassRoom portal="admin" />} />
   </>
 );
 

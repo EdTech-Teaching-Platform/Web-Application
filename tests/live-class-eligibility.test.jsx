@@ -1,0 +1,146 @@
+/** @vitest-environment jsdom */
+// Live class eligibility: a student may only join a class meant for their
+// school class (e.g. a Class 10 student can't join a Class 12 class).
+import React from "react";
+globalThis.React = React;
+import "@testing-library/jest-dom/vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { classEligibility, courseGrades, gradeNumber, gradesLabel } from "../src/services/liveClassEligibility";
+import { run, seed } from "../src/services/liveClassLocalDemo";
+import { pickReminders } from "../src/services/liveClassTime";
+import { StudentLiveClassesView } from "../src/components/liveclass/LiveClassLists";
+
+const invoke = vi.fn();
+vi.mock("../src/services/supabaseClient", () => ({ supabase: { functions: { invoke: (...a) => invoke(...a) } } }));
+vi.mock("../src/hooks/useAuth", () => ({ useAuth: () => ({ user: { id: "u1", name: "Asha Rao" } }) }));
+
+afterEach(() => { cleanup(); invoke.mockReset(); });
+
+describe("class grades", () => {
+  it("reads a student's grade however it was written", () => {
+    expect(gradeNumber("10th Grade")).toBe(10);
+    expect(gradeNumber("Grade 12")).toBe(12);
+    expect(gradeNumber("Class 9")).toBe(9);
+    expect(gradeNumber("")).toBeNull();
+    expect(gradeNumber("College")).toBeNull();
+    expect(gradeNumber("13")).toBeNull();
+  });
+
+  it("reads a course's classes from target_grades, else from its title", () => {
+    expect(courseGrades({ target_grades: ["12th Grade"] })).toEqual([12]);
+    expect(courseGrades({ target_grades: ["11", "12"] })).toEqual([11, 12]);
+    expect(courseGrades({ target_grades: ["Class 9-10"] })).toEqual([9, 10]);
+    expect(courseGrades({ target_grades: ["9 to 12"] })).toEqual([9, 10, 11, 12]);
+    expect(courseGrades({ target_grades: [], title: "Class 12 Physics" })).toEqual([12]);
+    expect(courseGrades({ title: "10th Mathematics" })).toEqual([10]);
+    expect(courseGrades({ title: "Spoken English" })).toEqual([]);
+    expect(courseGrades(undefined)).toEqual([]);
+  });
+
+  it("labels classes for people", () => {
+    expect(gradesLabel([12])).toBe("Class 12");
+    expect(gradesLabel([11, 12])).toBe("Classes 11 and 12");
+    expect(gradesLabel([9, 10, 11, 12])).toBe("Classes 9 to 12");
+  });
+
+  it("blocks a Class 10 student from a Class 12 class, and the other way round", () => {
+    const class12 = { title: "Class 12 Physics", target_grades: ["12th Grade"] };
+    const class10 = { title: "Class 10 Mathematics", target_grades: ["10th Grade"] };
+    expect(classEligibility("10th Grade", class12)).toMatchObject({ eligible: false, reason: "wrong_grade" });
+    expect(classEligibility("10th Grade", class12).message).toMatch(/only for Class 12 students. You're in Class 10/);
+    expect(classEligibility("12th Grade", class10)).toMatchObject({ eligible: false, reason: "wrong_grade" });
+    expect(classEligibility("12th Grade", class12).eligible).toBe(true);
+    expect(classEligibility("11th Grade", { target_grades: ["11", "12"] }).eligible).toBe(true);
+  });
+
+  it("asks a student with no class on their profile to add it, and lets anyone into a course with no class", () => {
+    expect(classEligibility(null, { target_grades: ["12th Grade"] })).toMatchObject({ eligible: false, reason: "no_grade" });
+    expect(classEligibility(null, { title: "Spoken English" }).eligible).toBe(true);
+    expect(classEligibility("10th Grade", { title: "Spoken English" }).eligible).toBe(true);
+  });
+});
+
+describe("local demo store applies the same rule", () => {
+  let db;
+  beforeEach(() => { db = seed(); });
+  const startClass12 = () => run(db, "join", { session_id: "demo-s4", portal: "teacher" }); // Class 12 Physics
+
+  it("refuses a Class 10 student and lets a Class 12 student in", () => {
+    startClass12();
+    expect(() => run(db, "join", { session_id: "demo-s4", portal: "student", grade: "10th Grade" })).toThrow(/only for Class 12 students/);
+    try { run(db, "join", { session_id: "demo-s4", portal: "student", grade: "10th Grade" }); } catch (e) { expect(e.code).toBe("not_eligible"); }
+    expect(run(db, "join", { session_id: "demo-s4", portal: "student", grade: "12th Grade" })).toMatchObject({ role: "student" });
+  });
+
+  it("marks each upcoming class for the student", () => {
+    const { upcoming } = run(db, "list", { portal: "student", grade: "10th Grade" });
+    expect(upcoming.find((s) => s.id === "demo-s4")).toMatchObject({ eligible: false, course_grades: [12] });
+    expect(upcoming.find((s) => s.id === "demo-s1")).toMatchObject({ eligible: true, not_eligible_message: null });
+  });
+
+  it("an admin can still join any live class", () => {
+    startClass12();
+    expect(run(db, "join", { session_id: "demo-s4", portal: "admin" })).toMatchObject({ role: "admin" });
+  });
+
+  it("tells teachers and admins which class each course is for", () => {
+    expect(run(db, "list", { portal: "teacher" }).courses.find((c) => c.id === "demo-c3").grades).toEqual([12]);
+    expect(run(db, "list", { portal: "admin" }).courses.find((c) => c.id === "demo-c1").grades).toEqual([10]);
+  });
+});
+
+const liveClass = (extra) => ({
+  id: "s1", title: "Electrostatics", status: "live", course_title: "Class 12 Physics",
+  scheduled_start: "2026-12-10T10:00:00Z", scheduled_end: "2026-12-10T11:00:00Z", course_grades: [12], ...extra,
+});
+
+describe("student pages", () => {
+  it("shows a pop-up instead of joining a class that isn't for their class", () => {
+    const onJoin = vi.fn();
+    const blocked = liveClass({ eligible: false, not_eligible_message: "This class is only for Class 12 students. You're in Class 10, so you can't join this class." });
+    render(<StudentLiveClassesView upcoming={[blocked]} onJoin={onJoin} />);
+    expect(screen.getByText("Not for your class")).toBeInTheDocument();
+    expect(screen.getByText(/For Class 12/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Join class" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("You're not eligible for this class")).toBeInTheDocument();
+    expect(within(dialog).getByText(/You're in Class 10/)).toBeInTheDocument();
+    expect(onJoin).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("joins normally when the class is for them", () => {
+    const onJoin = vi.fn();
+    render(<StudentLiveClassesView upcoming={[liveClass({ eligible: true })]} onJoin={onJoin} />);
+    expect(screen.queryByText("Not for your class")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Join class" }));
+    expect(onJoin).toHaveBeenCalled();
+  });
+
+  it("doesn't remind a student about classes that aren't for them", () => {
+    const now = new Date("2026-12-10T10:10:00Z");
+    expect(pickReminders([liveClass({ eligible: false }), liveClass({ id: "s2", eligible: true })], now).map((s) => s.id)).toEqual(["s2"]);
+  });
+
+  it("opening the class link directly also shows the pop-up when the server refuses", async () => {
+    invoke.mockResolvedValue({
+      data: null,
+      error: { name: "FunctionsHttpError", message: "Edge Function returned a non-2xx status code",
+        context: { status: 403, json: async () => ({ error: "This class is only for Class 12 students. You're in Class 10, so you can't join this class.", code: "not_eligible" }) } },
+    });
+    const { default: LiveClassRoom } = await import("../src/components/liveclass/LiveClassRoom");
+    render(
+      <MemoryRouter initialEntries={["/student/live-class/11111111-1111-1111-1111-111111111111"]}>
+        <Routes><Route path="/student/live-class/:sessionId" element={<LiveClassRoom portal="student" />} /></Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Join class" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("You're not eligible for this class")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "Back to live classes" })).toHaveAttribute("href", "/student/live-class");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
