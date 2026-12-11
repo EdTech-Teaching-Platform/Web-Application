@@ -9,7 +9,7 @@
 // the section says so in a footnote. Pure presentation: no data, auth or
 // routing is touched (the CTA just calls the `onStart` prop).
 import { useEffect, useRef, useState } from "react";
-import { PillButton, Reveal } from "./LandingUI";
+import { Reveal } from "./LandingUI";
 
 const DISPLAY = "font-(family-name:--lp-font)";
 const SHELL = "mx-auto w-full max-w-[1200px] px-5 sm:px-8";
@@ -129,7 +129,7 @@ const Tick = () => (
 const ALONE_POINTS = ["Practice without a timer", "No idea which topics cost you marks", "The same mistakes, exam after exam"];
 const WITH_POINTS = ["Timed mocks that feel like the real exam", "A topic-wise report after every attempt", "Retake, compare and watch your history climb"];
 
-export default function ScoreGap({ onStart }) {
+export default function ScoreGap() {
   const ref = useRef(null);
   const seen = useSeenOnce(ref);
   const [active, setActive] = useState(LAST);
@@ -388,8 +388,7 @@ export default function ScoreGap({ onStart }) {
               </div>
             </div>
 
-            <Reveal delay={120} className="mt-8 flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
-              <PillButton tone="ink" onClick={onStart}>Start your first mock test</PillButton>
+            <Reveal delay={120} className="mt-8">
               <p className="max-w-md text-xs leading-relaxed text-(--lp-muted)">
                 Illustrative example of one student's typical progress with regular timed practice and review. Individual results vary.
               </p>

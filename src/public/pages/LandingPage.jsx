@@ -132,7 +132,7 @@ export default function LandingPage() {
       </section>
 
       {/* ───────────────── SCORE GAP: studying alone vs with Universal Learning ───────────────── */}
-      <ScoreGap onStart={() => navigate("/test-series")} />
+      <ScoreGap />
 
       {/* Hidden on phones for now (the tabbed product showcase is too heavy at that width). */}
       <section id="platform" className="hidden scroll-mt-24 bg-white py-16 md:block md:py-24">
