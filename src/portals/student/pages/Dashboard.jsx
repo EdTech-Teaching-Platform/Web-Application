@@ -23,6 +23,7 @@ import {
   PlayIcon,
   TargetIcon,
 } from "../../../components/ui/icons";
+import AssetImage from "../../../components/common/AssetImage";
 import { useAuth } from "../../../hooks/useAuth";
 import { MOTION_CSS as DASH_CSS, Rise } from "../components/StudentKit";
 import { ErrorState, LoadingState } from "../components/PageState";
@@ -259,9 +260,20 @@ function RecommendedItem({ series, index = 0, actionLabel, onOpen, onAction }) {
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") onOpen(e); }}
       className={`group flex cursor-pointer items-start gap-3.5 px-4 py-4 transition-colors duration-150 hover:bg-(--lp-grey)/70 sm:px-5 ${FOCUS} focus-visible:-outline-offset-2`}
     >
-      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tintFor(index)}`} aria-hidden="true">
-        <BookOpenIcon className="h-[18px] w-[18px]" />
-      </span>
+      {(() => {
+        const iconTile = (
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${tintFor(index)}`} aria-hidden="true">
+            <BookOpenIcon className="h-[18px] w-[18px]" />
+          </span>
+        );
+        // A series with a cover shows it; one without keeps the icon tile.
+        if (!series.cover_path) return iconTile;
+        return (
+          <span className="relative h-14 w-20 shrink-0 overflow-hidden rounded-xl bg-(--lp-grey) ring-1 ring-(--lp-line)" aria-hidden="true">
+            <AssetImage path={series.cover_path} alt="" fallback={iconTile} className="absolute inset-0 h-full w-full object-cover" />
+          </span>
+        );
+      })()}
       <div className="min-w-0 flex-1">
         {badge && <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-(--lp-muted)">{badge}</p>}
         <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-(--lp-ink)">{series.title}</h3>
